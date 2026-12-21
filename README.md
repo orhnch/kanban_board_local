@@ -145,9 +145,13 @@ account, no cloud and no installer: download `Kanban.exe` from the
 in a folder of its own and run it. Your boards are saved to a single JSON file in a
 `data` folder next to the exe, with a daily backup kept for 30 days.
 
+![Board](docs/screenshot-board-en.png)
+
+![Card window](docs/screenshot-card-en.png)
+
 The interface is available in English and Turkish. It follows your Windows display
 language, and you can switch it with the **EN / TR** button in the top right corner.
-It supports multiple boards, drag and drop, priorities,
-due dates, labels, checklists, WIP limits, an archive and undo. The exe is not code
-signed, so Windows SmartScreen may warn on first launch (**More info** → **Run anyway**).
+It supports multiple boards, drag and drop, priorities, due dates, labels, checklists,
+WIP limits, an archive and undo. The exe is not code signed, so Windows SmartScreen
+may warn on first launch (**More info** → **Run anyway**).
 Built with Python's standard library, vanilla JavaScript and pywebview. MIT licensed.
