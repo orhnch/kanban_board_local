@@ -4,6 +4,13 @@ rem sonucu proje klasorune Kanban.exe olarak kopyalar.
 setlocal
 cd /d "%~dp0"
 
+rem Kanban aciksa exe'nin ustune yazilamaz; derlemeye hic baslamadan uyar.
+tasklist /fi "imagename eq Kanban.exe" 2>nul | find /i "Kanban.exe" >nul
+if not errorlevel 1 (
+  echo Kanban su anda acik. Pencereyi kapatip bu dosyayi yeniden calistirin.
+  goto :fail_quiet
+)
+
 echo [1/3] Gerekli paketler kuruluyor...
 python -m pip install --disable-pip-version-check -q pywebview pyinstaller
 if errorlevel 1 goto :fail
@@ -30,6 +37,7 @@ goto :end
 :fail
 echo.
 echo Derleme basarisiz oldu. Yukaridaki hata mesajina bakin.
+:fail_quiet
 pause
 exit /b 1
 

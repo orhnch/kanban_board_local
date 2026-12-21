@@ -17,7 +17,6 @@ import argparse
 import hashlib
 import json
 import os
-import shutil
 import sys
 import tempfile
 import threading
@@ -55,6 +54,29 @@ def now_iso() -> str:
 
 def new_id() -> str:
     return uuid.uuid4().hex[:12]
+
+
+def atomic_write(path: Path, content: bytes) -> None:
+    """Dosyayı yarım kalmayacak şekilde yazar.
+
+    İçerik önce geçici dosyaya yazılır ve diske indirilir (fsync), ancak ondan
+    sonra asıl dosyanın yerine konur. Elektrik tam o anda kesilse bile dosya ya
+    eski ya da yeni hâliyle kalır; boş ya da yarım bir dosya ortaya çıkmaz.
+    """
+    tmp = path.with_name(path.name + ".tmp")
+    with open(tmp, "wb") as fh:
+        fh.write(content)
+        fh.flush()
+        os.fsync(fh.fileno())
+    for attempt in range(5):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            # OneDrive ya da virüs tarayıcısı dosyayı kısa süre kilitleyebilir.
+            if attempt == 4:
+                raise
+            time.sleep(0.2 * (attempt + 1))
 
 
 def default_data() -> dict:
@@ -147,19 +169,7 @@ class Store:
             "savedAt": saved_at,
             "data": data,
         }
-        tmp = self.file.with_name(self.file.name + ".tmp")
-        tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-        # Önce geçici dosyaya yazıp sonra yer değiştiriyoruz: yazma yarıda
-        # kesilirse eski dosya bozulmadan kalır.
-        for attempt in range(5):
-            try:
-                os.replace(tmp, self.file)
-                return
-            except PermissionError:
-                # OneDrive ya da virüs tarayıcısı dosyayı kısa süre kilitleyebilir.
-                if attempt == 4:
-                    raise
-                time.sleep(0.2 * (attempt + 1))
+        atomic_write(self.file, json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8"))
 
     def _backup_daily(self) -> None:
         """Günün ilk kaydından önce mevcut dosyanın bir kopyasını alır."""
@@ -170,7 +180,9 @@ class Store:
             return
         try:
             self.backup_dir.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(self.file, target)
+            # Yedek de aynı yolla yazılır: yarım kalmış bir yedek, o günün
+            # yedeği alınmış sayılıp bir daha denenmezdi.
+            atomic_write(target, self.file.read_bytes())
             for old in sorted(self.backup_dir.glob("board-*.json"))[:-KEEP_BACKUPS]:
                 old.unlink(missing_ok=True)
         except OSError as exc:
