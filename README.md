@@ -1,22 +1,41 @@
 # Yerel Kanban
 
 Kendi bilgisayarında çalışan, internete ihtiyaç duymayan basit bir kanban panosu.
+Hesap açman ya da bir şey kurman gerekmez, tek bir exe dosyası yeterli. Veriler
+bilgisayarındaki tek bir JSON dosyasında durur.
 
-## Başlatma
+*English summary: [see below](#english).*
 
-İki yolu var, ikisi de aynı verileri kullanır.
+![Pano](docs/screenshot-board.png)
 
-**Kanban.exe (önerilen):** Çift tıkla, pano kendi penceresinde açılır. Python ya da
-başka bir kurulum gerekmez. Pencereyi kapatınca uygulama da kapanır; son değişiklik
-kapanmadan önce kaydedilir. Kanban zaten açıkken exe'ye tekrar tıklarsan ikinci bir
-kopya açılmaz, açık pencere öne gelir.
+![Kart penceresi](docs/screenshot-card.png)
 
-**Kanban.bat:** Python 3 kuruluysa panoyu tarayıcıda açar (<http://127.0.0.1:8765>).
-Kapatmak için açılan konsol penceresini kapat.
+## Kurulum ve başlatma
+
+**Kanban.exe (önerilen):**
+
+1. [Son sürüm sayfasından](https://github.com/orhnch/kanban_board_local/releases/latest)
+   `Kanban.exe`'yi indir.
+2. Exe'yi yalnızca ona ayıracağın bir klasöre koy, örneğin `Belgeler\Kanban`. Veriler
+   exe'nin yanındaki `data` klasöründe tutulur.
+3. Çift tıkla, pano kendi penceresinde açılır.
+
+Python ya da başka bir kurulum gerekmez. Windows 10 ve 11'de çalışır.
+
+Exe imzasız olduğu için Windows ilk açılışta "Windows bilgisayarınızı korudu" uyarısı
+gösterebilir. Bu durumda **Ek bilgi**'ye, ardından **Yine de çalıştır**'a tıkla.
+Tarayıcı da exe'yi indirirken benzer bir uyarı verebilir.
+
+Pencereyi kapatınca uygulama da kapanır; son değişiklik kapanmadan önce kaydedilir.
+Kanban zaten açıkken exe'ye tekrar tıklarsan ikinci bir kopya açılmaz, açık pencere
+öne gelir.
 
 Masaüstüne kısayol koymak için `Kanban.exe` → sağ tık → **Gönder** →
-**Masaüstü (kısayol oluştur)**. Exe'nin kendisini başka bir yere taşıma: veriler
-exe'nin yanındaki `data` klasöründe durur, exe tek başına taşınırsa boş bir pano açılır.
+**Masaüstü (kısayol oluştur)**. Exe'yi sonradan başka bir klasöre taşırsan `data`
+klasörünü de birlikte taşı; exe tek başına taşınırsa boş bir pano açılır.
+
+**Kanban.bat (Python ile):** Depoyu indirdiysen ve Python 3 kuruluysa panoyu
+tarayıcıda açar (<http://127.0.0.1:8765>). Kapatmak için açılan konsol penceresini kapat.
 
 ## Neler var
 
@@ -66,7 +85,7 @@ Tüm panolar `data/board.json` dosyasında durur. Ayrıca:
   (son 30 gün saklanır).
 - Panonun `⋯` menüsündeki **Yedeği indir** ile tüm verileri tek bir JSON dosyası olarak
   indirebilir, **Yedekten geri yükle** ile geri alabilirsin.
-- Proje klasörü OneDrive içindeyse veri dosyası da OneDrive'a yedeklenir.
+- Exe'nin klasörü OneDrive içindeyse veri dosyası da OneDrive'a yedeklenir.
 
 Bir yedeğe dönmek istersen uygulamayı kapat, `data/backups/` içindeki dosyayı
 `data/board.json` adıyla kopyala ve uygulamayı yeniden başlat.
@@ -107,5 +126,24 @@ server.py       Yerel sunucu (yalnızca Python standart kütüphanesi)
 web/            Arayüz (HTML, CSS, JavaScript)
 assets/         Uygulama simgesi (tools/make_icon.py ile üretilir)
 build_exe.bat   Exe derleme betiği
+docs/           README'deki ekran görüntüleri
 data/           Pano verileri ve günlük yedekler (ilk açılışta oluşur)
 ```
+
+## Lisans
+
+MIT lisansıyla yayımlanıyor. Kodu kullanabilir, değiştirebilir ve dağıtabilirsin.
+Ayrıntılar [LICENSE](LICENSE) dosyasında.
+
+## English
+
+A simple kanban board for Windows that runs entirely on your own PC. There is no
+account, no cloud and no installer: download `Kanban.exe` from the
+[latest release](https://github.com/orhnch/kanban_board_local/releases/latest), put it
+in a folder of its own and run it. Your boards are saved to a single JSON file in a
+`data` folder next to the exe, with a daily backup kept for 30 days.
+
+The interface is in Turkish. It supports multiple boards, drag and drop, priorities,
+due dates, labels, checklists, WIP limits, an archive and undo. The exe is not code
+signed, so Windows SmartScreen may warn on first launch (**More info** → **Run anyway**).
+Built with Python's standard library, vanilla JavaScript and pywebview. MIT licensed.
