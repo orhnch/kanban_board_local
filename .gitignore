@@ -1,0 +1,7 @@
+# Kişisel pano verileri ve yedekler
+data/
+__pycache__/
+
+# Derleme çıktıları
+build/
+/Kanban.exe

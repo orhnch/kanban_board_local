@@ -1,0 +1,4 @@
+* text=auto
+# Windows komut dosyaları CRLF satır sonuyla kalmalı, yoksa cmd bazı satırları yanlış okur.
+*.bat text eol=crlf
+*.ico binary

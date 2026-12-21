@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kanban</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%235457d6'/%3E%3Crect x='6' y='7' width='5' height='18' rx='1.5' fill='white'/%3E%3Crect x='13.5' y='7' width='5' height='12' rx='1.5' fill='white' opacity='.8'/%3E%3Crect x='21' y='7' width='5' height='8' rx='1.5' fill='white' opacity='.6'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    // Tema, sayfa çizilmeden önce uygulanır (açılışta beyaz parlama olmasın diye).
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('kanban.theme'); } catch (e) {}
+      if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="7" fill="var(--accent)"/>
+        <rect x="6" y="7" width="5" height="18" rx="1.5" fill="#fff"/>
+        <rect x="13.5" y="7" width="5" height="12" rx="1.5" fill="#fff" opacity=".8"/>
+        <rect x="21" y="7" width="5" height="8" rx="1.5" fill="#fff" opacity=".6"/>
+      </svg>
+      <span>Kanban</span>
+    </div>
+
+    <div class="board-picker">
+      <select id="boardSelect" class="control board-select" aria-label="Pano seç"></select>
+      <button id="boardMenuBtn" type="button" class="icon-btn" title="Pano işlemleri" aria-label="Pano işlemleri" aria-haspopup="menu" data-icon="dots"></button>
+    </div>
+
+    <div id="boardStats" class="board-stats" aria-live="polite"></div>
+
+    <div class="spacer"></div>
+
+    <div class="filters">
+      <label class="search-box">
+        <span class="icon" data-icon-only="search"></span>
+        <input id="search" class="control" type="search" placeholder="Kartlarda ara  ( / )" aria-label="Kartlarda ara" autocomplete="off">
+      </label>
+      <select id="priorityFilter" class="control" aria-label="Önceliğe göre filtrele">
+        <option value="">Tüm öncelikler</option>
+        <option value="urgent">Acil</option>
+        <option value="high">Yüksek</option>
+        <option value="medium">Orta</option>
+        <option value="low">Düşük</option>
+        <option value="none">Önceliksiz</option>
+      </select>
+      <select id="dueFilter" class="control" aria-label="Bitiş tarihine göre filtrele">
+        <option value="">Tüm tarihler</option>
+        <option value="overdue">Gecikmiş</option>
+        <option value="today">Bugün</option>
+        <option value="week">7 gün içinde</option>
+        <option value="none">Tarihsiz</option>
+      </select>
+      <select id="labelFilter" class="control" aria-label="Etikete göre filtrele"></select>
+      <button id="clearFilters" type="button" class="btn ghost" hidden>Filtreleri temizle</button>
+    </div>
+
+    <button id="archiveBtn" type="button" class="btn" data-icon="archive">Arşiv <span id="archiveCount" class="count-pill"></span></button>
+    <span id="saveStatus" class="save-status" role="status"></span>
+    <button id="themeBtn" type="button" class="icon-btn" title="Açık / koyu tema" aria-label="Temayı değiştir"></button>
+  </header>
+
+  <main id="board" class="board" aria-label="Kanban panosu"></main>
+
+  <!-- Kart ayrıntısı -->
+  <dialog id="cardDialog" class="dialog card-dialog" tabindex="-1" aria-label="Kart ayrıntısı">
+    <div class="cd-head">
+      <textarea id="cdTitle" class="cd-title" rows="1" maxlength="300" placeholder="Kart başlığı" aria-label="Kart başlığı"></textarea>
+      <button type="button" class="icon-btn" data-close title="Kapat (Esc)" aria-label="Kapat" data-icon="x"></button>
+    </div>
+    <div class="cd-grid">
+      <div class="cd-main">
+        <label class="field-label" for="cdDesc">Açıklama</label>
+        <textarea id="cdDesc" class="cd-desc" placeholder="Ayrıntılar, notlar, bağlantılar…"></textarea>
+
+        <div class="cl-head">
+          <span class="field-label">Kontrol listesi</span>
+          <span id="cdClCount" class="cl-count"></span>
+        </div>
+        <div class="progress" hidden><div id="cdClBar" class="progress-bar"></div></div>
+        <ul id="cdChecklist" class="checklist"></ul>
+        <input id="cdClNew" class="control cl-new" placeholder="+ Madde ekle (Enter)" aria-label="Yeni kontrol listesi maddesi" autocomplete="off">
+      </div>
+
+      <aside class="cd-side">
+        <label class="side-field">
+          <span class="field-label">Sütun</span>
+          <select id="cdColumn" class="control"></select>
+        </label>
+        <label class="side-field">
+          <span class="field-label">Öncelik</span>
+          <select id="cdPriority" class="control">
+            <option value="">Yok</option>
+            <option value="low">Düşük</option>
+            <option value="medium">Orta</option>
+            <option value="high">Yüksek</option>
+            <option value="urgent">Acil</option>
+          </select>
+        </label>
+        <label class="side-field">
+          <span class="field-label">Bitiş tarihi</span>
+          <input id="cdDue" class="control" type="date">
+        </label>
+        <div class="side-field">
+          <label class="field-label" for="cdLabelInput">Etiketler</label>
+          <div id="cdLabels" class="label-editor">
+            <input id="cdLabelInput" class="label-input" list="labelOptions" placeholder="Etiket ekle" autocomplete="off">
+          </div>
+          <datalist id="labelOptions"></datalist>
+        </div>
+
+        <div id="cdMeta" class="cd-meta"></div>
+
+        <div class="cd-actions">
+          <button id="cdArchive" type="button" class="btn" data-icon="archive">Arşivle</button>
+          <button id="cdDelete" type="button" class="btn danger" data-icon="trash">Sil</button>
+        </div>
+      </aside>
+    </div>
+  </dialog>
+
+  <!-- Arşiv -->
+  <dialog id="archiveDialog" class="dialog archive-dialog" aria-labelledby="arTitle">
+    <div class="dlg-head">
+      <h2 id="arTitle" class="dlg-title">Arşiv</h2>
+      <button id="arClear" type="button" class="btn danger small">Arşivi boşalt</button>
+      <button type="button" class="icon-btn" data-close title="Kapat (Esc)" aria-label="Kapat" data-icon="x"></button>
+    </div>
+    <div class="ar-toolbar">
+      <input id="arSearch" class="control" type="search" placeholder="Arşivde ara…" aria-label="Arşivde ara" autocomplete="off">
+    </div>
+    <ul id="arList" class="ar-list"></ul>
+  </dialog>
+
+  <!-- Soru / onay penceresi -->
+  <dialog id="promptDialog" class="dialog prompt-dialog">
+    <form method="dialog">
+      <h2 id="pdTitle" class="dlg-title"></h2>
+      <p id="pdMessage" class="dlg-message"></p>
+      <label id="pdField" class="pd-field">
+        <span id="pdLabel" class="field-label"></span>
+        <input id="pdInput" class="control" autocomplete="off">
+      </label>
+      <div class="dlg-actions">
+        <button id="pdCancel" type="button" class="btn">Vazgeç</button>
+        <button id="pdOk" type="submit" value="ok" class="btn primary">Tamam</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="menu" class="menu" role="menu" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" popover="manual"></div>
+  <input id="importFile" type="file" accept="application/json,.json" hidden>
+
+  <script src="app.js"></script>
+</body>
+</html>
