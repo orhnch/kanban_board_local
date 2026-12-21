@@ -63,6 +63,24 @@ def message_box(text: str, error: bool = True) -> None:
         print(text, file=sys.stderr)
 
 
+def ask_unsaved_card(kind: str) -> str:
+    """Kapanışta, açık kart penceresinde kaydedilmemiş bir şey varsa Evet / Hayır / İptal sorar.
+
+    Dönüş: "save" (kaydet ve kapat), "discard" (kaydetmeden kapat) ya da "cancel" (açık kal).
+    """
+    if os.name != "nt":
+        return "save"
+    from ctypes import wintypes
+
+    first = "Yeni kart henüz eklenmedi." if kind == "new" else "Açık karttaki değişiklikler kaydedilmedi."
+    text = f"{first}\n\nKapatmadan önce kaydedilsin mi?"
+    user32 = ctypes.windll.user32
+    user32.MessageBoxW.argtypes = [wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.UINT]
+    mb_yesnocancel, mb_iconwarning = 0x03, 0x30
+    answer = user32.MessageBoxW(find_own_window(), text, APP_TITLE, mb_yesnocancel | mb_iconwarning)
+    return {6: "save", 7: "discard"}.get(answer, "cancel")  # IDYES=6, IDNO=7
+
+
 def system_prefers_dark() -> bool:
     if os.name != "nt":
         return False
@@ -172,27 +190,46 @@ def main() -> int:
     )
 
     # Pencere kapanırken önce bekleyen değişiklik kaydedilir, sonra pencere kapanır.
-    closing = {"ready": False}
+    closing = {"ready": False, "busy": False}
 
-    def flush_then_close():
+    def run_js(script: str):
+        """Sayfada betik çalıştırır; sayfa yanıt vermezse en fazla birkaç saniye bekler."""
         result = {}
 
-        def flush():
-            result["value"] = window.evaluate_js(
-                "window.kanbanFlushSync ? window.kanbanFlushSync() : 'sayfa yüklenmemiş'")
+        def target():
+            result["value"] = window.evaluate_js(script)
 
-        started = time.monotonic()
-        worker = threading.Thread(target=flush, daemon=True)
+        worker = threading.Thread(target=target, daemon=True)
         worker.start()
         worker.join(CLOSE_FLUSH_TIMEOUT_S)
-        log(f"Kapanış: {result.get('value', 'zaman aşımı')} ({time.monotonic() - started:.2f} sn)")
-        closing["ready"] = True
-        window.destroy()
+        return result.get("value")
+
+    def flush_then_close():
+        try:
+            pending = run_js("window.kanbanUnsavedCard ? window.kanbanUnsavedCard() : ''")
+            if pending:
+                answer = ask_unsaved_card(pending)
+                log(f"Kapanış: kaydedilmemiş kart ({pending}), cevap: {answer}")
+                if answer == "cancel":
+                    return
+                if answer == "save" and not run_js("window.kanbanSaveCard()"):
+                    return  # Başlık boş: pencere açık kalır, uyarı kart penceresinde görünür.
+                if answer == "discard":
+                    run_js("window.kanbanDiscardCard()")
+            started = time.monotonic()
+            flushed = run_js("window.kanbanFlushSync ? window.kanbanFlushSync() : 'sayfa yüklenmemiş'")
+            log(f"Kapanış: {flushed or 'zaman aşımı'} ({time.monotonic() - started:.2f} sn)")
+            closing["ready"] = True
+            window.destroy()
+        finally:
+            closing["busy"] = False
 
     def on_closing():
         if closing["ready"]:
             return True
-        threading.Thread(target=flush_then_close, daemon=True).start()
+        if not closing["busy"]:
+            closing["busy"] = True
+            threading.Thread(target=flush_then_close, daemon=True).start()
         return False  # Kapanmayı şimdilik durdur; kayıt bitince pencere kapatılacak.
 
     window.events.closing += on_closing

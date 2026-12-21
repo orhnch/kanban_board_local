@@ -59,10 +59,6 @@ const state = {
 };
 
 const ui = {
-  openCardId: null,
-  composerColumnId: null,
-  composerDraft: '',
-  focusComposer: false,
   scrollToEndColumnId: null,
   menuAnchor: null,
   skipMenuFor: null,
@@ -331,6 +327,17 @@ async function flushSave() {
   }
 }
 
+/*
+ * Masaüstü uygulaması kapanırken açık kart penceresine bakar: kaydedilmemiş bir
+ * şey varsa kullanıcıya sorar, cevaba göre taslağı kaydeder ya da bırakır.
+ */
+window.kanbanUnsavedCard = () => (isDraftDirty() ? editor.mode : '');
+window.kanbanSaveCard = () => saveCardDialog();
+window.kanbanDiscardCard = () => {
+  closeCardDialog();
+  return true;
+};
+
 /**
  * Masaüstü uygulaması pencereyi kapatmadan hemen önce bunu çağırır. Bekleyen
  * değişikliği eşzamanlı (sayfa kapanmadan bitecek şekilde) kaydeder.
@@ -381,10 +388,8 @@ function applyServerState(snapshot) {
   state.rev = snapshot.rev;
   state.savedAt = snapshot.savedAt;
   render();
-  if (ui.openCardId) {
-    if (findCard(ui.openCardId)) fillCardDialog();
-    else $('#cardDialog').close();
-  }
+  // Açık kart penceresindeki taslağa dokunma; yalnızca sütun listesini güncelle.
+  if (editor.draft) fillColumnOptions();
   if ($('#archiveDialog').open) renderArchive();
 }
 
@@ -508,7 +513,6 @@ function renderBoard() {
   }
   const active = document.activeElement;
   const focusedCardId = active?.classList?.contains('card') ? active.dataset.id : null;
-  const composerHadFocus = active?.classList?.contains('composer-input');
 
   const nodes = board.columns.map((col) => renderColumn(col));
   nodes.push(h('button', { type: 'button', class: 'add-column', onclick: addColumn }, icon('plus'), 'Sütun ekle'));
@@ -520,17 +524,6 @@ function renderBoard() {
     body.scrollTop = colEl.dataset.id === ui.scrollToEndColumnId ? body.scrollHeight : scrollTops[colEl.dataset.id] ?? 0;
   }
   ui.scrollToEndColumnId = null;
-
-  if (ui.composerColumnId) {
-    const input = boardEl.querySelector('.composer-input');
-    if (!input) ui.composerColumnId = null;
-    else if (composerHadFocus || ui.focusComposer) {
-      input.focus();
-      input.setSelectionRange(input.value.length, input.value.length);
-      input.closest('.column')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    }
-  }
-  ui.focusComposer = false;
 
   if (focusedCardId) boardEl.querySelector(`.card[data-id="${CSS.escape(focusedCardId)}"]`)?.focus();
 }
@@ -569,9 +562,7 @@ function renderColumn(col) {
   if (!visible.length && count) body.append(h('div', { class: 'col-empty' }, 'Filtreye uyan kart yok'));
 
   const footer = h('footer', { class: 'col-footer' },
-    ui.composerColumnId === col.id
-      ? renderComposer(col)
-      : h('button', { type: 'button', class: 'add-card-btn', onclick: () => openComposer(col.id) }, icon('plus'), 'Kart ekle'),
+    h('button', { type: 'button', class: 'add-card-btn', onclick: () => openNewCard(col.id) }, icon('plus'), 'Kart ekle'),
   );
 
   return h('section', {
@@ -636,73 +627,6 @@ function matchesFilters(card, col) {
 function setFilter(key, value) {
   state.filters[key] = value;
   render();
-}
-
-// ================================================================ Hızlı kart ekleme
-function openComposer(columnId) {
-  if (ui.composerColumnId !== columnId) ui.composerDraft = '';
-  ui.composerColumnId = columnId;
-  ui.focusComposer = true;
-  renderBoard();
-}
-
-function closeComposer() {
-  ui.composerColumnId = null;
-  ui.composerDraft = '';
-  renderBoard();
-}
-
-function renderComposer(col) {
-  const input = h('textarea', {
-    class: 'composer-input',
-    rows: '2',
-    placeholder: 'Kart başlığı…',
-    'aria-label': `${col.name} sütununa yeni kart`,
-    value: ui.composerDraft,
-  });
-  const submit = () => {
-    const titles = input.value.split('\n').map((s) => s.trim()).filter(Boolean);
-    if (!titles.length) {
-      input.focus();
-      return;
-    }
-    ui.composerDraft = '';
-    addCards(col.id, titles);
-  };
-  input.addEventListener('input', () => { ui.composerDraft = input.value; });
-  input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
-      e.preventDefault();
-      submit();
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      closeComposer();
-    }
-  });
-  input.addEventListener('blur', () => {
-    setTimeout(() => {
-      if (input.isConnected && document.activeElement !== input && !input.value.trim() && ui.composerColumnId === col.id) {
-        closeComposer();
-      }
-    }, 150);
-  });
-  const keepFocus = (e) => e.preventDefault();
-  return h('div', { class: 'composer' },
-    input,
-    h('div', { class: 'composer-actions' },
-      h('button', { type: 'button', class: 'btn primary small', onmousedown: keepFocus, onclick: submit }, 'Ekle'),
-      h('button', { type: 'button', class: 'icon-btn', title: 'Vazgeç (Esc)', 'aria-label': 'Vazgeç', onmousedown: keepFocus, onclick: closeComposer }, icon('x')),
-      h('span', { class: 'hint' }, 'Her satır ayrı kart olur'),
-    ),
-  );
-}
-
-function addCards(columnId, titles) {
-  const col = findColumn(columnId);
-  if (!col) return;
-  for (const title of titles) col.cards.push(makeCard(title.slice(0, 300), col));
-  ui.scrollToEndColumnId = columnId;
-  commit();
 }
 
 // ================================================================ Kart işlemleri
@@ -907,7 +831,7 @@ function openColumnMenu(anchor, columnId) {
   if (!col) return;
   const index = board.columns.indexOf(col);
   openMenu(anchor, [
-    { label: 'Kart ekle', icon: 'plus', onClick: () => openComposer(col.id) },
+    { label: 'Kart ekle', icon: 'plus', onClick: () => openNewCard(col.id) },
     { label: 'Yeniden adlandır', icon: 'edit', onClick: () => renameColumn(col.id) },
     { label: col.wipLimit ? `Kart limiti: ${col.wipLimit}` : 'Kart limiti (WIP) koy', icon: 'limit', onClick: () => setWipLimit(col.id) },
     { label: 'Tamamlanan işler sütunu', icon: 'done', checked: col.done, onClick: () => toggleDoneColumn(col.id) },
@@ -927,7 +851,6 @@ function openColumnMenu(anchor, columnId) {
 function switchBoard(boardId) {
   state.boardId = boardId;
   writeLocal(LS_BOARD, boardId);
-  ui.composerColumnId = null;
   state.filters.label = '';
   render();
   $('#board').scrollLeft = 0;
@@ -1025,9 +948,12 @@ function openBoardMenu(anchor) {
 }
 
 // ================================================================ Kart penceresi
+// Pencere kartın bir kopyası (taslak) üzerinde çalışır. Değişiklikler ancak
+// Kaydet'e basılınca panoya işlenir; İptal ile kapatılırsa hiçbiri uygulanmaz.
 const cd = {
   dialog: $('#cardDialog'),
   title: $('#cdTitle'),
+  titleError: $('#cdTitleError'),
   desc: $('#cdDesc'),
   column: $('#cdColumn'),
   priority: $('#cdPriority'),
@@ -1040,27 +966,62 @@ const cd = {
   clCount: $('#cdClCount'),
   clBar: $('#cdClBar'),
   meta: $('#cdMeta'),
+  archive: $('#cdArchive'),
+  remove: $('#cdDelete'),
 };
 
+/** Açık kart penceresi. mode: 'new' (henüz eklenmemiş kart) ya da 'edit' (panodaki bir kart). */
+const editor = { mode: null, cardId: null, columnId: null, draft: null, baseline: '', focusCardId: null };
+
+const draftSnapshot = () => JSON.stringify([editor.columnId, editor.draft]);
+
+function openNewCard(columnId) {
+  const col = findColumn(columnId) ?? currentBoard().columns[0];
+  if (!col) return;
+  showCardDialog({ mode: 'new', cardId: null, columnId: col.id, draft: makeCard('', col) });
+}
+
 function openCard(cardId) {
-  if (!findCard(cardId)) return;
-  ui.openCardId = cardId;
+  const found = findCard(cardId);
+  if (!found) return;
+  showCardDialog({ mode: 'edit', cardId, columnId: found.column.id, draft: structuredClone(found.card) });
+}
+
+function showCardDialog({ mode, cardId, columnId, draft }) {
+  if (cd.dialog.open) return;
+  Object.assign(editor, { mode, cardId, columnId, draft, focusCardId: null });
+  editor.baseline = draftSnapshot();
+  const isNew = mode === 'new';
+  cd.dialog.setAttribute('aria-label', isNew ? 'Yeni kart' : 'Kart ayrıntısı');
+  // Arşivle ve Sil yalnızca panoya kaydedilmiş bir kart için anlamlı.
+  cd.archive.hidden = isNew;
+  cd.remove.hidden = isNew;
+  cd.meta.hidden = isNew;
+  cd.labelInput.value = '';
+  cd.clNew.value = '';
+  setTitleError(false);
   fillCardDialog();
   cd.dialog.showModal();
-  cd.dialog.focus();
+  cd.dialog.scrollTop = 0;
+  if (isNew) cd.title.focus();
+  else cd.dialog.focus();
   autosize(cd.title);
 }
 
-function fillCardDialog() {
-  const found = findCard(ui.openCardId);
-  if (!found) return;
-  const { card, column } = found;
+function fillColumnOptions() {
   const board = currentBoard();
+  if (!findColumn(editor.columnId, board)) editor.columnId = board.columns[0]?.id ?? null;
+  cd.column.replaceChildren(...board.columns.map((c) => h('option', { value: c.id }, c.name)));
+  cd.column.value = editor.columnId;
+}
+
+function fillCardDialog() {
+  const card = editor.draft;
+  if (!card) return;
   if (cd.title.value !== card.title) cd.title.value = card.title;
   autosize(cd.title);
   if (cd.desc.value !== card.description) cd.desc.value = card.description;
-  cd.column.replaceChildren(...board.columns.map((c) => h('option', { value: c.id }, c.name)));
-  cd.column.value = column.id;
+  fillColumnOptions();
   cd.priority.value = card.priority;
   cd.due.value = card.due;
   renderCardLabels(card);
@@ -1068,15 +1029,96 @@ function fillCardDialog() {
   renderCardMeta(card);
 }
 
-/** Açık karttaki bir alanı değiştirir, kaydeder ve panoyu yeniden çizer. */
-function editOpenCard(mutate, { refreshDialog = false } = {}) {
-  const found = findCard(ui.openCardId);
-  if (!found) return;
-  mutate(found.card, found);
-  found.card.updatedAt = nowIso();
-  commit();
+/** Taslakta bir alanı değiştirir. Panoya ancak Kaydet'e basılınca işlenir. */
+function editDraft(mutate, { refreshDialog = false } = {}) {
+  if (!editor.draft) return;
+  mutate(editor.draft);
   if (refreshDialog) fillCardDialog();
-  else renderCardMeta(found.card);
+}
+
+/** Kaydedilmemiş değişiklik var mı? Yazılıp henüz eklenmemiş etiket ve madde de sayılır. */
+function isDraftDirty() {
+  if (!editor.draft) return false;
+  return draftSnapshot() !== editor.baseline || Boolean(cd.labelInput.value.trim() || cd.clNew.value.trim());
+}
+
+function setTitleError(show) {
+  cd.titleError.hidden = !show;
+  cd.title.classList.toggle('invalid', show);
+  cd.title.setAttribute('aria-invalid', String(show));
+}
+
+function addChecklistItemFromInput() {
+  const text = cd.clNew.value.trim();
+  cd.clNew.value = '';
+  if (!text) return;
+  editDraft((c) => { c.checklist.push({ id: uid(), text: text.slice(0, 300), done: false }); }, { refreshDialog: true });
+}
+
+/** Taslağı panoya işler ve pencereyi kapatır. Başlık boşsa kaydetmez ve false döner. */
+function saveCardDialog() {
+  if (!editor.draft) return false;
+  addLabelsFromInput({ keepFocus: false });
+  addChecklistItemFromInput();
+  const card = editor.draft;
+  card.title = card.title.replace(/\s+/g, ' ').trim();
+  if (!card.title) {
+    cd.title.value = '';
+    setTitleError(true);
+    cd.title.focus();
+    return false;
+  }
+  card.checklist = card.checklist.filter((item) => item.text.trim());
+
+  const board = currentBoard();
+  const target = findColumn(editor.columnId, board) ?? board.columns[0];
+  if (editor.mode === 'new') {
+    card.createdAt = nowIso();
+    card.updatedAt = card.createdAt;
+    setCompletion(card, target);
+    target.cards.push(card);
+    ui.scrollToEndColumnId = target.id;
+    editor.focusCardId = card.id;
+    commit();
+  } else if (draftSnapshot() !== editor.baseline) {
+    const found = findCard(editor.cardId, board);
+    if (!found) {
+      toast('Bu kart başka bir pencerede silinmiş ya da arşivlenmiş; değişiklikler kaydedilemedi.');
+      closeCardDialog();
+      return true;
+    }
+    card.updatedAt = nowIso();
+    if (found.column === target) {
+      found.column.cards[found.index] = card;
+    } else {
+      found.column.cards.splice(found.index, 1);
+      target.cards.push(card);
+      setCompletion(card, target);
+    }
+    commit();
+  }
+  closeCardDialog();
+  return true;
+}
+
+function closeCardDialog() {
+  if (cd.dialog.open) cd.dialog.close();
+}
+
+/** İptal, Esc, kapat düğmesi ya da pencere dışına tıklama: kaydedilmemiş değişiklik varsa önce sorar. */
+async function requestCloseCardDialog() {
+  if ($('#promptDialog').open) return;
+  if (isDraftDirty()) {
+    const isNew = editor.mode === 'new';
+    const discard = await confirmBox({
+      title: isNew ? 'Kart eklenmeden kapatılsın mı?' : 'Değişiklikler kaydedilmeden kapatılsın mı?',
+      message: isNew ? 'Girdiğiniz bilgiler kaybolacak.' : 'Bu kartta yaptığınız değişiklikler kaybolacak.',
+      okText: 'Kaydetmeden kapat',
+      danger: true,
+    });
+    if (!discard) return;
+  }
+  closeCardDialog();
 }
 
 function renderCardLabels(card) {
@@ -1087,7 +1129,7 @@ function renderCardLabels(card) {
       class: 'label-remove',
       title: 'Etiketi kaldır',
       'aria-label': `${name} etiketini kaldır`,
-      onclick: () => editOpenCard((c) => { c.labels = c.labels.filter((l) => l !== name); }, { refreshDialog: true }),
+      onclick: () => editDraft((c) => { c.labels = c.labels.filter((l) => l !== name); }, { refreshDialog: true }),
     }, '×')));
   cd.labelInput.before(...chips);
   const used = new Set(card.labels.map(lower));
@@ -1099,7 +1141,7 @@ function addLabelsFromInput({ keepFocus = true } = {}) {
   cd.labelInput.value = '';
   if (!parts.length) return;
   const known = allLabels();
-  editOpenCard((card) => {
+  editDraft((card) => {
     for (const part of parts) {
       const name = (known.find((l) => lower(l) === lower(part)) ?? part).slice(0, 40);
       if (!card.labels.some((l) => lower(l) === lower(name))) card.labels.push(name);
@@ -1116,7 +1158,7 @@ function renderChecklist(card) {
   cd.clBar.style.width = items.length ? `${(doneCount / items.length) * 100}%` : '0';
   cd.clBar.classList.toggle('complete', items.length > 0 && doneCount === items.length);
 
-  const updateItem = (itemId, fn, refreshDialog) => editOpenCard((c) => {
+  const updateItem = (itemId, fn, refreshDialog) => editDraft((c) => {
     const item = c.checklist.find((i) => i.id === itemId);
     if (item) fn(item, c);
   }, { refreshDialog });
@@ -1136,7 +1178,7 @@ function renderChecklist(card) {
       onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); cd.clNew.focus(); } },
       onblur: (e) => {
         if (!e.target.value.trim()) {
-          editOpenCard((c) => { c.checklist = c.checklist.filter((i) => i.id !== item.id); }, { refreshDialog: true });
+          editDraft((c) => { c.checklist = c.checklist.filter((i) => i.id !== item.id); }, { refreshDialog: true });
         }
       },
     }),
@@ -1145,7 +1187,7 @@ function renderChecklist(card) {
       class: 'icon-btn',
       title: 'Maddeyi sil',
       'aria-label': 'Maddeyi sil',
-      onclick: () => editOpenCard((c) => { c.checklist = c.checklist.filter((i) => i.id !== item.id); }, { refreshDialog: true }),
+      onclick: () => editDraft((c) => { c.checklist = c.checklist.filter((i) => i.id !== item.id); }, { refreshDialog: true }),
     }, icon('x')),
   )));
 }
@@ -1161,33 +1203,30 @@ function renderCardMeta(card) {
 function bindCardDialog() {
   cd.title.addEventListener('input', () => {
     autosize(cd.title);
-    editOpenCard((c) => { c.title = cd.title.value.replace(/\s*\n\s*/g, ' '); });
+    setTitleError(false);
+    editDraft((c) => { c.title = cd.title.value.replace(/\s*\n\s*/g, ' '); });
   });
   cd.title.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
+    // Başlıkta Enter alt satır açmaz, açıklamaya geçer.
+    if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.isComposing) {
       e.preventDefault();
-      cd.title.blur();
+      cd.desc.focus();
     }
   });
-  cd.desc.addEventListener('input', () => editOpenCard((c) => { c.description = cd.desc.value; }));
-  cd.priority.addEventListener('change', () => editOpenCard((c) => { c.priority = cd.priority.value; }));
-  cd.due.addEventListener('change', () => editOpenCard((c) => { c.due = cd.due.value; }));
-  cd.column.addEventListener('change', () => {
-    moveCard(ui.openCardId, cd.column.value, null);
-    fillCardDialog();
-  });
+  cd.desc.addEventListener('input', () => editDraft((c) => { c.description = cd.desc.value; }));
+  cd.priority.addEventListener('change', () => editDraft((c) => { c.priority = cd.priority.value; }));
+  cd.due.addEventListener('change', () => editDraft((c) => { c.due = cd.due.value; }));
+  cd.column.addEventListener('change', () => { editor.columnId = cd.column.value; });
 
   cd.labels.addEventListener('click', (e) => { if (e.target === cd.labels) cd.labelInput.focus(); });
   cd.labelInput.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey) return; // Ctrl + Enter kaydeder; bekleyen etiket kayıtta eklenir.
     if ((e.key === 'Enter' || e.key === ',') && !e.isComposing) {
       e.preventDefault();
       addLabelsFromInput();
-    } else if (e.key === 'Backspace' && !cd.labelInput.value) {
-      const found = findCard(ui.openCardId);
-      if (found?.card.labels.length) {
-        editOpenCard((c) => { c.labels.pop(); }, { refreshDialog: true });
-        cd.labelInput.focus();
-      }
+    } else if (e.key === 'Backspace' && !cd.labelInput.value && editor.draft?.labels.length) {
+      editDraft((c) => { c.labels.pop(); }, { refreshDialog: true });
+      cd.labelInput.focus();
     }
   });
   cd.labelInput.addEventListener('input', (e) => {
@@ -1197,37 +1236,47 @@ function bindCardDialog() {
   cd.labelInput.addEventListener('blur', () => addLabelsFromInput({ keepFocus: false }));
 
   cd.clNew.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter' || e.isComposing) return;
+    if (e.key !== 'Enter' || e.ctrlKey || e.metaKey || e.isComposing) return;
     e.preventDefault();
-    const text = cd.clNew.value.trim();
-    if (!text) return;
-    cd.clNew.value = '';
-    editOpenCard((c) => { c.checklist.push({ id: uid(), text: text.slice(0, 300), done: false }); }, { refreshDialog: true });
+    addChecklistItemFromInput();
   });
 
-  $('#cdArchive').addEventListener('click', () => {
-    const id = ui.openCardId;
-    cd.dialog.close();
+  $('#cdSave').addEventListener('click', () => saveCardDialog());
+  $('#cdCancel').addEventListener('click', () => requestCloseCardDialog());
+  cd.archive.addEventListener('click', () => {
+    const id = editor.cardId;
+    // Arşivlemeden önce penceredeki kaydedilmemiş değişiklikler karta işlenir.
+    if (isDraftDirty() && !saveCardDialog()) return;
+    closeCardDialog();
     archiveCard(id);
   });
-  $('#cdDelete').addEventListener('click', () => {
-    const id = ui.openCardId;
-    cd.dialog.close();
+  cd.remove.addEventListener('click', () => {
+    const id = editor.cardId;
+    closeCardDialog();
     deleteCard(id);
   });
 
-  cd.dialog.addEventListener('close', () => {
-    const found = ui.openCardId && findCard(ui.openCardId);
-    const cardId = ui.openCardId;
-    ui.openCardId = null;
-    if (found) {
-      const title = found.card.title.trim() || 'Başlıksız kart';
-      if (title !== found.card.title) {
-        found.card.title = title;
-        commit();
-      }
-      $(`#board .card[data-id="${CSS.escape(cardId)}"]`)?.focus();
+  cd.dialog.addEventListener('keydown', (e) => {
+    if (e.isComposing) return;
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      saveCardDialog();
+    } else if (e.key === 'Escape') {
+      // Tarayıcının pencereyi doğrudan kapatmasını engelle; önce kaydedilmemiş değişikliği sor.
+      e.preventDefault();
+      requestCloseCardDialog();
     }
+  });
+  cd.dialog.addEventListener('cancel', (e) => {
+    e.preventDefault();
+    requestCloseCardDialog();
+  });
+
+  cd.dialog.addEventListener('close', () => {
+    const focusId = editor.focusCardId ?? editor.cardId;
+    Object.assign(editor, { mode: null, cardId: null, columnId: null, draft: null, baseline: '', focusCardId: null });
+    setTitleError(false);
+    if (focusId) $(`#board .card[data-id="${CSS.escape(focusId)}"]`)?.focus();
   });
 }
 
@@ -1607,11 +1656,13 @@ function bindGlobal() {
 
   // Kapat düğmeleri ve pencere dışına tıklama
   for (const dialog of document.querySelectorAll('dialog')) {
-    dialog.querySelectorAll('[data-close]').forEach((btn) => btn.addEventListener('click', () => dialog.close()));
+    // Kart penceresi kapanmadan önce kaydedilmemiş değişiklik olup olmadığını sorar.
+    const requestClose = dialog === cd.dialog ? requestCloseCardDialog : () => dialog.close();
+    dialog.querySelectorAll('[data-close]').forEach((btn) => btn.addEventListener('click', () => requestClose()));
     let downOnBackdrop = false;
     dialog.addEventListener('mousedown', (e) => { downOnBackdrop = e.target === dialog; });
     dialog.addEventListener('click', (e) => {
-      if (downOnBackdrop && e.target === dialog) dialog.close();
+      if (downOnBackdrop && e.target === dialog) requestClose();
       downOnBackdrop = false;
     });
   }
@@ -1631,7 +1682,7 @@ function bindGlobal() {
       const first = currentBoard()?.columns[0];
       if (first) {
         e.preventDefault();
-        openComposer(first.id);
+        openNewCard(first.id);
       }
     }
   });
@@ -1639,8 +1690,10 @@ function bindGlobal() {
   window.addEventListener('focus', refreshFromServer);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshFromServer(); });
   window.addEventListener('beforeunload', (e) => {
-    if (saver.dirty || saver.inFlight) {
-      flushSave();
+    const savePending = saver.dirty || saver.inFlight;
+    if (savePending) flushSave();
+    // Kart penceresindeki kaydedilmemiş taslak için de tarayıcı "sayfadan ayrıl" diye sorar.
+    if (savePending || isDraftDirty()) {
       e.preventDefault();
       e.returnValue = '';
     }

@@ -26,8 +26,12 @@ exe'nin yanındaki `data` klasöründe durur, exe tek başına taşınırsa boş
   Sütun eklemek, adını değiştirmek (başlığa çift tık), sürükleyerek sırasını değiştirmek
   ve silmek mümkün.
 - **Kartlar:** Başlık, açıklama, öncelik (Düşük / Orta / Yüksek / Acil), bitiş tarihi,
-  etiketler ve kontrol listesi. Kartı açmak için üstüne tıkla; yaptığın her değişiklik
-  otomatik kaydedilir.
+  etiketler ve kontrol listesi. **Kart ekle** kartın bütün alanlarını içeren pencereyi
+  açar; kart, **Kaydet**'e basınca panoya eklenir. Kaydedilmiş bir kartı düzenlemek için
+  üstüne tıkla. Pencerede yaptığın değişiklikler **Kaydet**'e basınca işlenir, **İptal**
+  hepsini geri alır. **Arşivle** ve **Sil** yalnızca kaydedilmiş kartlarda görünür.
+- **Kaydedilmemiş kart uyarısı:** Kart penceresinde kaydedilmemiş bir değişiklik varken
+  pencereyi kapatmaya çalışırsan önce sorulur. Uygulamayı kapatırken de aynı soru gelir.
 - **Sürükle-bırak:** Kartları sütunlar arasında ve sütun içinde sürükleyerek taşı.
 - **Kart limiti (WIP):** Bir sütuna "en fazla N kart" sınırı koyabilirsin. Sınır aşılınca
   sütun kırmızıyla işaretlenir.
@@ -46,10 +50,10 @@ exe'nin yanındaki `data` klasöründe durur, exe tek başına taşınırsa boş
 
 | Tuş | İşlev |
 | --- | --- |
-| `N` | İlk sütuna yeni kart ekle |
+| `N` | İlk sütunda yeni kart penceresini aç |
 | `/` | Aramaya git |
-| `Enter` | Seçili kartı aç / yeni kartı ekle |
-| `Shift + Enter` | Kart eklerken alt satıra geç (her satır ayrı kart olur) |
+| `Enter` | Seçili kartı aç; kart penceresinde başlıktan açıklamaya geç |
+| `Ctrl + Enter` | Kart penceresinde kaydet |
 | `Ctrl + ← / →` | Seçili kartı yandaki sütuna taşı |
 | `Ctrl + ↑ / ↓` | Seçili kartı sütun içinde yukarı / aşağı taşı |
 | `Esc` | Pencereyi ya da menüyü kapat |

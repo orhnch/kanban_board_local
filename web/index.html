@@ -74,6 +74,7 @@
       <textarea id="cdTitle" class="cd-title" rows="1" maxlength="300" placeholder="Kart başlığı" aria-label="Kart başlığı"></textarea>
       <button type="button" class="icon-btn" data-close title="Kapat (Esc)" aria-label="Kapat" data-icon="x"></button>
     </div>
+    <p id="cdTitleError" class="cd-error" role="alert" hidden>Kart başlığı boş olamaz.</p>
     <div class="cd-grid">
       <div class="cd-main">
         <label class="field-label" for="cdDesc">Açıklama</label>
@@ -116,13 +117,16 @@
         </div>
 
         <div id="cdMeta" class="cd-meta"></div>
-
-        <div class="cd-actions">
-          <button id="cdArchive" type="button" class="btn" data-icon="archive">Arşivle</button>
-          <button id="cdDelete" type="button" class="btn danger" data-icon="trash">Sil</button>
-        </div>
       </aside>
     </div>
+    <footer class="cd-foot">
+      <!-- Arşivle ve Sil yalnızca kaydedilmiş bir kart açıldığında görünür. -->
+      <button id="cdArchive" type="button" class="btn" data-icon="archive">Arşivle</button>
+      <button id="cdDelete" type="button" class="btn danger" data-icon="trash">Sil</button>
+      <span class="cd-foot-hint">Ctrl + Enter ile kaydedilir</span>
+      <button id="cdCancel" type="button" class="btn">İptal</button>
+      <button id="cdSave" type="button" class="btn primary">Kaydet</button>
+    </footer>
   </dialog>
 
   <!-- Arşiv -->
