@@ -137,6 +137,7 @@ select.control { padding-right: 6px; }
 }
 .icon-btn:hover:not(:disabled) { background: var(--hover); color: var(--text); }
 .icon-btn.danger:hover { background: var(--danger-soft); color: var(--danger); }
+.lang-btn { width: auto; min-width: 30px; padding: 0 6px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; }
 
 .count-pill {
   min-width: 20px;

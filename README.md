@@ -64,6 +64,8 @@ tarayıcıda açar (<http://127.0.0.1:8765>). Kapatmak için açılan konsol pen
 - **Geri al:** Silme, arşivleme ve sıralama işlemlerinden sonra çıkan bildirimdeki
   **Geri al** düğmesiyle son işlemi geri alabilirsin.
 - **Açık / koyu tema:** Sağ üstteki düğmeyle.
+- **Türkçe / İngilizce:** Uygulama ilk açılışta Windows'un dilini kullanır. Dili sağ
+  üstteki **TR / EN** düğmesiyle değiştirebilirsin; seçimin hatırlanır.
 
 ## Kısayollar
 
@@ -143,7 +145,9 @@ account, no cloud and no installer: download `Kanban.exe` from the
 in a folder of its own and run it. Your boards are saved to a single JSON file in a
 `data` folder next to the exe, with a daily backup kept for 30 days.
 
-The interface is in Turkish. It supports multiple boards, drag and drop, priorities,
+The interface is available in English and Turkish. It follows your Windows display
+language, and you can switch it with the **EN / TR** button in the top right corner.
+It supports multiple boards, drag and drop, priorities,
 due dates, labels, checklists, WIP limits, an archive and undo. The exe is not code
 signed, so Windows SmartScreen may warn on first launch (**More info** → **Run anyway**).
 Built with Python's standard library, vanilla JavaScript and pywebview. MIT licensed.

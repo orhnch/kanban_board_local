@@ -17,6 +17,11 @@
   </script>
 </head>
 <body>
+  <!--
+    Metinler app.js'teki I18N sözlüğünden gelir:
+    data-i18n="anahtar" öğenin metnini, data-i18n-attr="öznitelik:anahtar;..." öznitelikleri doldurur.
+    Buradaki Türkçe metinler yalnızca betik yüklenene kadar görünür.
+  -->
   <header class="topbar">
     <div class="brand">
       <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
@@ -29,8 +34,8 @@
     </div>
 
     <div class="board-picker">
-      <select id="boardSelect" class="control board-select" aria-label="Pano seç"></select>
-      <button id="boardMenuBtn" type="button" class="icon-btn" title="Pano işlemleri" aria-label="Pano işlemleri" aria-haspopup="menu" data-icon="dots"></button>
+      <select id="boardSelect" class="control board-select" aria-label="Pano seç" data-i18n-attr="aria-label:selectBoard"></select>
+      <button id="boardMenuBtn" type="button" class="icon-btn" title="Pano işlemleri" aria-label="Pano işlemleri" data-i18n-attr="title:boardActions;aria-label:boardActions" aria-haspopup="menu" data-icon="dots"></button>
     </div>
 
     <div id="boardStats" class="board-stats" aria-live="polite"></div>
@@ -40,78 +45,79 @@
     <div class="filters">
       <label class="search-box">
         <span class="icon" data-icon-only="search"></span>
-        <input id="search" class="control" type="search" placeholder="Kartlarda ara  ( / )" aria-label="Kartlarda ara" autocomplete="off">
+        <input id="search" class="control" type="search" placeholder="Kartlarda ara  ( / )" aria-label="Kartlarda ara" data-i18n-attr="placeholder:searchPlaceholder;aria-label:searchCards" autocomplete="off">
       </label>
-      <select id="priorityFilter" class="control" aria-label="Önceliğe göre filtrele">
-        <option value="">Tüm öncelikler</option>
-        <option value="urgent">Acil</option>
-        <option value="high">Yüksek</option>
-        <option value="medium">Orta</option>
-        <option value="low">Düşük</option>
-        <option value="none">Önceliksiz</option>
+      <select id="priorityFilter" class="control" aria-label="Önceliğe göre filtrele" data-i18n-attr="aria-label:filterPriority">
+        <option value="" data-i18n="allPriorities">Tüm öncelikler</option>
+        <option value="urgent" data-i18n="prio.urgent">Acil</option>
+        <option value="high" data-i18n="prio.high">Yüksek</option>
+        <option value="medium" data-i18n="prio.medium">Orta</option>
+        <option value="low" data-i18n="prio.low">Düşük</option>
+        <option value="none" data-i18n="noPriority">Önceliksiz</option>
       </select>
-      <select id="dueFilter" class="control" aria-label="Bitiş tarihine göre filtrele">
-        <option value="">Tüm tarihler</option>
-        <option value="overdue">Gecikmiş</option>
-        <option value="today">Bugün</option>
-        <option value="week">7 gün içinde</option>
-        <option value="none">Tarihsiz</option>
+      <select id="dueFilter" class="control" aria-label="Bitiş tarihine göre filtrele" data-i18n-attr="aria-label:filterDue">
+        <option value="" data-i18n="allDates">Tüm tarihler</option>
+        <option value="overdue" data-i18n="overdue">Gecikmiş</option>
+        <option value="today" data-i18n="today">Bugün</option>
+        <option value="week" data-i18n="next7Days">7 gün içinde</option>
+        <option value="none" data-i18n="noDueDate">Tarihsiz</option>
       </select>
-      <select id="labelFilter" class="control" aria-label="Etikete göre filtrele"></select>
-      <button id="clearFilters" type="button" class="btn ghost" hidden>Filtreleri temizle</button>
+      <select id="labelFilter" class="control" aria-label="Etikete göre filtrele" data-i18n-attr="aria-label:filterLabel"></select>
+      <button id="clearFilters" type="button" class="btn ghost" data-i18n="clearFilters" hidden>Filtreleri temizle</button>
     </div>
 
-    <button id="archiveBtn" type="button" class="btn" data-icon="archive">Arşiv <span id="archiveCount" class="count-pill"></span></button>
+    <button id="archiveBtn" type="button" class="btn" data-icon="archive"><span data-i18n="archive">Arşiv</span> <span id="archiveCount" class="count-pill"></span></button>
     <span id="saveStatus" class="save-status" role="status"></span>
-    <button id="themeBtn" type="button" class="icon-btn" title="Açık / koyu tema" aria-label="Temayı değiştir"></button>
+    <button id="langBtn" type="button" class="icon-btn lang-btn"></button>
+    <button id="themeBtn" type="button" class="icon-btn" aria-label="Temayı değiştir" data-i18n-attr="aria-label:toggleTheme"></button>
   </header>
 
-  <main id="board" class="board" aria-label="Kanban panosu"></main>
+  <main id="board" class="board" aria-label="Kanban panosu" data-i18n-attr="aria-label:boardRegion"></main>
 
   <!-- Kart ayrıntısı -->
   <dialog id="cardDialog" class="dialog card-dialog" tabindex="-1" aria-label="Kart ayrıntısı">
     <div class="cd-head">
-      <textarea id="cdTitle" class="cd-title" rows="1" maxlength="300" placeholder="Kart başlığı" aria-label="Kart başlığı"></textarea>
-      <button type="button" class="icon-btn" data-close title="Kapat (Esc)" aria-label="Kapat" data-icon="x"></button>
+      <textarea id="cdTitle" class="cd-title" rows="1" maxlength="300" placeholder="Kart başlığı" aria-label="Kart başlığı" data-i18n-attr="placeholder:cardTitle;aria-label:cardTitle"></textarea>
+      <button type="button" class="icon-btn" data-close title="Kapat (Esc)" aria-label="Kapat" data-i18n-attr="title:closeEsc;aria-label:close" data-icon="x"></button>
     </div>
-    <p id="cdTitleError" class="cd-error" role="alert" hidden>Kart başlığı boş olamaz.</p>
+    <p id="cdTitleError" class="cd-error" role="alert" data-i18n="titleRequired" hidden>Kart başlığı boş olamaz.</p>
     <div class="cd-grid">
       <div class="cd-main">
-        <label class="field-label" for="cdDesc">Açıklama</label>
-        <textarea id="cdDesc" class="cd-desc" placeholder="Ayrıntılar, notlar, bağlantılar…"></textarea>
+        <label class="field-label" for="cdDesc" data-i18n="description">Açıklama</label>
+        <textarea id="cdDesc" class="cd-desc" placeholder="Ayrıntılar, notlar, bağlantılar…" data-i18n-attr="placeholder:descriptionPlaceholder"></textarea>
 
         <div class="cl-head">
-          <span class="field-label">Kontrol listesi</span>
+          <span class="field-label" data-i18n="checklist">Kontrol listesi</span>
           <span id="cdClCount" class="cl-count"></span>
         </div>
         <div class="progress" hidden><div id="cdClBar" class="progress-bar"></div></div>
         <ul id="cdChecklist" class="checklist"></ul>
-        <input id="cdClNew" class="control cl-new" placeholder="+ Madde ekle (Enter)" aria-label="Yeni kontrol listesi maddesi" autocomplete="off">
+        <input id="cdClNew" class="control cl-new" placeholder="+ Madde ekle (Enter)" aria-label="Yeni kontrol listesi maddesi" data-i18n-attr="placeholder:addItemPlaceholder;aria-label:newChecklistItem" autocomplete="off">
       </div>
 
       <aside class="cd-side">
         <label class="side-field">
-          <span class="field-label">Sütun</span>
+          <span class="field-label" data-i18n="column">Sütun</span>
           <select id="cdColumn" class="control"></select>
         </label>
         <label class="side-field">
-          <span class="field-label">Öncelik</span>
+          <span class="field-label" data-i18n="priority">Öncelik</span>
           <select id="cdPriority" class="control">
-            <option value="">Yok</option>
-            <option value="low">Düşük</option>
-            <option value="medium">Orta</option>
-            <option value="high">Yüksek</option>
-            <option value="urgent">Acil</option>
+            <option value="" data-i18n="prio.none">Yok</option>
+            <option value="low" data-i18n="prio.low">Düşük</option>
+            <option value="medium" data-i18n="prio.medium">Orta</option>
+            <option value="high" data-i18n="prio.high">Yüksek</option>
+            <option value="urgent" data-i18n="prio.urgent">Acil</option>
           </select>
         </label>
         <label class="side-field">
-          <span class="field-label">Bitiş tarihi</span>
+          <span class="field-label" data-i18n="dueDate">Bitiş tarihi</span>
           <input id="cdDue" class="control" type="date">
         </label>
         <div class="side-field">
-          <label class="field-label" for="cdLabelInput">Etiketler</label>
+          <label class="field-label" for="cdLabelInput" data-i18n="labels">Etiketler</label>
           <div id="cdLabels" class="label-editor">
-            <input id="cdLabelInput" class="label-input" list="labelOptions" placeholder="Etiket ekle" autocomplete="off">
+            <input id="cdLabelInput" class="label-input" list="labelOptions" placeholder="Etiket ekle" data-i18n-attr="placeholder:addLabel" autocomplete="off">
           </div>
           <datalist id="labelOptions"></datalist>
         </div>
@@ -121,23 +127,23 @@
     </div>
     <footer class="cd-foot">
       <!-- Arşivle ve Sil yalnızca kaydedilmiş bir kart açıldığında görünür. -->
-      <button id="cdArchive" type="button" class="btn" data-icon="archive">Arşivle</button>
-      <button id="cdDelete" type="button" class="btn danger" data-icon="trash">Sil</button>
-      <span class="cd-foot-hint">Ctrl + Enter ile kaydedilir</span>
-      <button id="cdCancel" type="button" class="btn">İptal</button>
-      <button id="cdSave" type="button" class="btn primary">Kaydet</button>
+      <button id="cdArchive" type="button" class="btn" data-icon="archive"><span data-i18n="archiveCard">Arşivle</span></button>
+      <button id="cdDelete" type="button" class="btn danger" data-icon="trash"><span data-i18n="delete">Sil</span></button>
+      <span class="cd-foot-hint" data-i18n="saveHint">Ctrl + Enter ile kaydedilir</span>
+      <button id="cdCancel" type="button" class="btn" data-i18n="cancel">İptal</button>
+      <button id="cdSave" type="button" class="btn primary" data-i18n="save">Kaydet</button>
     </footer>
   </dialog>
 
   <!-- Arşiv -->
   <dialog id="archiveDialog" class="dialog archive-dialog" aria-labelledby="arTitle">
     <div class="dlg-head">
-      <h2 id="arTitle" class="dlg-title">Arşiv</h2>
-      <button id="arClear" type="button" class="btn danger small">Arşivi boşalt</button>
-      <button type="button" class="icon-btn" data-close title="Kapat (Esc)" aria-label="Kapat" data-icon="x"></button>
+      <h2 id="arTitle" class="dlg-title" data-i18n="archive">Arşiv</h2>
+      <button id="arClear" type="button" class="btn danger small" data-i18n="emptyArchive">Arşivi boşalt</button>
+      <button type="button" class="icon-btn" data-close title="Kapat (Esc)" aria-label="Kapat" data-i18n-attr="title:closeEsc;aria-label:close" data-icon="x"></button>
     </div>
     <div class="ar-toolbar">
-      <input id="arSearch" class="control" type="search" placeholder="Arşivde ara…" aria-label="Arşivde ara" autocomplete="off">
+      <input id="arSearch" class="control" type="search" placeholder="Arşivde ara…" aria-label="Arşivde ara" data-i18n-attr="placeholder:searchArchivePlaceholder;aria-label:searchArchive" autocomplete="off">
     </div>
     <ul id="arList" class="ar-list"></ul>
   </dialog>
@@ -152,7 +158,7 @@
         <input id="pdInput" class="control" autocomplete="off">
       </label>
       <div class="dlg-actions">
-        <button id="pdCancel" type="button" class="btn">Vazgeç</button>
+        <button id="pdCancel" type="button" class="btn" data-i18n="dismiss">Vazgeç</button>
         <button id="pdOk" type="submit" value="ok" class="btn primary">Tamam</button>
       </div>
     </form>

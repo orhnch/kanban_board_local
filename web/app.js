@@ -10,17 +10,392 @@
 // ================================================================ Sabitler
 const LS_BOARD = 'kanban.boardId';
 const LS_THEME = 'kanban.theme';
+const LS_LANG = 'kanban.lang';
 const SAVE_DELAY_MS = 400;
 const RETRY_DELAY_MS = 3000;
 
-const PRIORITIES = [
-  { id: 'urgent', label: 'Acil' },
-  { id: 'high', label: 'Yüksek' },
-  { id: 'medium', label: 'Orta' },
-  { id: 'low', label: 'Düşük' },
-];
+// ================================================================ Dil
+// Arayüzdeki bütün metinler burada. Yeni bir metin eklerken iki dile de ekleyin.
+const LANGS = ['tr', 'en'];
+const plural = (n, one, many) => (n === 1 ? one : many);
+const cardsEn = (n) => `${n} ${plural(n, 'card', 'cards')}`;
+
+const I18N = {
+  tr: {
+    // Sabit metinler (index.html)
+    selectBoard: 'Pano seç',
+    boardActions: 'Pano işlemleri',
+    searchPlaceholder: 'Kartlarda ara  ( / )',
+    searchCards: 'Kartlarda ara',
+    filterPriority: 'Önceliğe göre filtrele',
+    allPriorities: 'Tüm öncelikler',
+    noPriority: 'Önceliksiz',
+    filterDue: 'Bitiş tarihine göre filtrele',
+    allDates: 'Tüm tarihler',
+    overdue: 'Gecikmiş',
+    today: 'Bugün',
+    tomorrow: 'Yarın',
+    yesterday: 'Dün',
+    next7Days: '7 gün içinde',
+    noDueDate: 'Tarihsiz',
+    filterLabel: 'Etikete göre filtrele',
+    allLabels: 'Tüm etiketler',
+    clearFilters: 'Filtreleri temizle',
+    archive: 'Arşiv',
+    toggleTheme: 'Temayı değiştir',
+    toLight: 'Açık temaya geç',
+    toDark: 'Koyu temaya geç',
+    changeLanguage: 'Dili değiştir',
+    langTitle: 'Dil: Türkçe · Switch to English',
+    boardRegion: 'Kanban panosu',
+    cardTitle: 'Kart başlığı',
+    close: 'Kapat',
+    closeEsc: 'Kapat (Esc)',
+    titleRequired: 'Kart başlığı boş olamaz.',
+    description: 'Açıklama',
+    descriptionPlaceholder: 'Ayrıntılar, notlar, bağlantılar…',
+    checklist: 'Kontrol listesi',
+    addItemPlaceholder: '+ Madde ekle (Enter)',
+    newChecklistItem: 'Yeni kontrol listesi maddesi',
+    column: 'Sütun',
+    priority: 'Öncelik',
+    dueDate: 'Bitiş tarihi',
+    labels: 'Etiketler',
+    addLabel: 'Etiket ekle',
+    archiveCard: 'Arşivle',
+    delete: 'Sil',
+    saveHint: 'Ctrl + Enter ile kaydedilir',
+    cancel: 'İptal',
+    save: 'Kaydet',
+    emptyArchive: 'Arşivi boşalt',
+    searchArchivePlaceholder: 'Arşivde ara…',
+    searchArchive: 'Arşivde ara',
+    dismiss: 'Vazgeç',
+    ok: 'Tamam',
+    'prio.urgent': 'Acil',
+    'prio.high': 'Yüksek',
+    'prio.medium': 'Orta',
+    'prio.low': 'Düşük',
+    'prio.none': 'Yok',
+
+    // İlk açılışta oluşturulan pano ve bozuk kayıtlar için yedek adlar
+    'default.board': 'İşlerim',
+    'default.todo': 'Yapılacaklar',
+    'default.doing': 'Devam Ediyor',
+    'default.done': 'Tamamlandı',
+    'fallback.board': 'Pano',
+    'fallback.column': 'Sütun',
+
+    // Bitiş tarihi
+    dueOn: (d) => `Bitiş: ${d}`,
+    dueOverdue: (d, n) => `Bitiş: ${d} · ${n} gün gecikti`,
+    dueToday: (d) => `Bitiş: bugün (${d})`,
+    dueLeft: (d, n) => `Bitiş: ${d} · ${n} gün kaldı`,
+
+    // Kayıt
+    staleData: 'Veriler başka bir sekmede değişmiş. Güncel hâli yüklendi; son değişikliğiniz uygulanmadı.',
+    saved: 'Kaydedildi',
+    lastSaved: (s) => `Son kayıt: ${s}`,
+    saving: 'Kaydediliyor…',
+    saveFailed: '⚠ Kaydedilemedi',
+    saveFailedTitle: 'Sunucuya ulaşılamıyor. Kanban penceresi kapanmış olabilir. Değişiklikler birkaç saniyede bir yeniden denenecek.',
+    fatalTitle: 'Sunucuya bağlanılamadı',
+    fatalText: 'Uygulamayı proje klasöründeki Kanban.bat dosyasıyla başlatın, ardından bu sayfayı yenileyin.',
+    retry: 'Yeniden dene',
+    undo: 'Geri al',
+
+    // Pano ve sütunlar
+    statCards: (n) => `${n} kart`,
+    statOverdue: (n) => `${n} gecikmiş`,
+    statDone: (n) => `${n} tamamlandı`,
+    showOverdue: 'Gecikmiş kartları göster',
+    addColumn: 'Sütun ekle',
+    renameHint: (name) => `${name} (yeniden adlandırmak için çift tıklayın)`,
+    columnActions: 'Sütun işlemleri',
+    columnActionsFor: (name) => `${name} sütun işlemleri`,
+    countTitle: (n, limit, over) => `${n} kart${limit ? ` · limit ${limit}` : ''}${over ? ' (limit aşıldı)' : ''}`,
+    dragColumn: 'Sütunu taşımak için sürükleyin',
+    doneColumn: 'Tamamlanan işler sütunu',
+    noMatches: 'Filtreye uyan kart yok',
+    addCard: 'Kart ekle',
+    untitled: 'Başlıksız kart',
+    hasDescription: 'Açıklaması var',
+    cardArchived: 'Kart arşivlendi',
+    cardDeleted: 'Kart silindi',
+    newColumn: 'Yeni sütun',
+    columnName: 'Sütun adı',
+    columnNameExample: 'Örn. Beklemede',
+    add: 'Ekle',
+    renameColumn: 'Sütunu yeniden adlandır',
+    wipTitle: 'Kart limiti (WIP)',
+    wipMessage: 'Bu sütunda aynı anda en fazla kaç kart bulunsun? Limit aşılınca sütun kırmızıyla işaretlenir. Limiti kaldırmak için boş bırakın.',
+    wipLabel: 'En fazla kart',
+    nowDoneColumn: (name) => `“${name}” artık tamamlanan işler sütunu: buradaki kartlar gecikmiş sayılmaz ve tamamlanma tarihi kaydedilir.`,
+    nowRegularColumn: (name) => `“${name}” artık normal bir sütun.`,
+    sortedByPriority: 'Sütun önceliğe göre sıralandı',
+    sortedByDue: 'Sütun bitiş tarihine göre sıralandı',
+    cardsArchived: (n) => `${n} kart arşivlendi`,
+    deleteColumnTitle: 'Sütun silinsin mi?',
+    deleteColumnMessage: (name, n) => `“${name}” sütunu silinecek. İçindeki ${n} kart arşive taşınacak.`,
+    deleteColumn: 'Sütunu sil',
+    columnDeleted: (name) => `“${name}” sütunu silindi`,
+    rename: 'Yeniden adlandır',
+    wipCurrent: (n) => `Kart limiti: ${n}`,
+    wipSet: 'Kart limiti (WIP) koy',
+    sortByPriority: 'Önceliğe göre sırala',
+    sortByDue: 'Bitiş tarihine göre sırala',
+    moveLeft: 'Sola taşı',
+    moveRight: 'Sağa taşı',
+    archiveAll: 'Tüm kartları arşivle',
+    newBoard: 'Yeni pano',
+    boardName: 'Pano adı',
+    boardNameExample: 'Örn. Ev işleri',
+    create: 'Oluştur',
+    renameBoard: 'Panoyu yeniden adlandır',
+    lastBoard: 'Son pano silinemez. Önce yeni bir pano oluşturun.',
+    deleteBoardTitle: 'Pano silinsin mi?',
+    deleteBoardMessage: (name, n) => `“${name}” panosu, arşivi dahil ${n} kartıyla birlikte silinecek.`,
+    deleteBoard: 'Panoyu sil',
+    boardDeleted: (name) => `“${name}” panosu silindi`,
+    backupFileName: (d) => `kanban-yedek-${d}.json`,
+    importNotJson: 'Dosya okunamadı: geçerli bir JSON dosyası değil.',
+    importNotBackup: 'Bu dosya bir Kanban yedeğine benzemiyor.',
+    importTitle: 'Yedekten geri yüklensin mi?',
+    importMessage: (n) => `Şu anki tüm panolar, dosyadaki ${n} panoyla değiştirilecek.`,
+    restore: 'Geri yükle',
+    importDone: 'Yedek geri yüklendi',
+    downloadBackup: 'Yedeği indir (JSON)',
+    restoreBackup: 'Yedekten geri yükle…',
+
+    // Kart penceresi
+    newCard: 'Yeni kart',
+    cardDetails: 'Kart ayrıntısı',
+    cardGone: 'Bu kart başka bir pencerede silinmiş ya da arşivlenmiş; değişiklikler kaydedilemedi.',
+    discardNewTitle: 'Kart eklenmeden kapatılsın mı?',
+    discardEditTitle: 'Değişiklikler kaydedilmeden kapatılsın mı?',
+    discardNewMessage: 'Girdiğiniz bilgiler kaybolacak.',
+    discardEditMessage: 'Bu kartta yaptığınız değişiklikler kaybolacak.',
+    discard: 'Kaydetmeden kapat',
+    removeLabel: 'Etiketi kaldır',
+    removeLabelNamed: (name) => `${name} etiketini kaldır`,
+    markDone: 'Tamamlandı olarak işaretle',
+    itemText: 'Madde metni',
+    deleteItem: 'Maddeyi sil',
+    created: (s) => `Oluşturuldu: ${s}`,
+    updated: (s) => `Güncellendi: ${s}`,
+    completed: (s) => `Tamamlandı: ${s}`,
+
+    // Arşiv
+    archiveOf: (name) => `Arşiv · ${name}`,
+    archiveNoMatches: 'Aramaya uyan kart yok.',
+    archiveEmpty: 'Arşiv boş. Bitmiş işleri panodan kaldırmak için kartı ya da bütün sütunu arşivleyebilirsiniz.',
+    archivedFrom: (name, s) => (name ? `${name} sütunundan · ${s}` : `Bilinmeyen bir sütundan · ${s}`),
+    deletePermanently: 'Kalıcı olarak sil',
+    restoreNeedsColumn: 'Kartı geri yüklemek için önce bir sütun ekleyin.',
+    restoredTo: (name) => `Kart “${name}” sütununa geri yüklendi.`,
+    deleteArchivedTitle: 'Kart kalıcı olarak silinsin mi?',
+    deleteArchivedMessage: (title) => `“${title}” silinecek. Bu işlem geri alınamaz.`,
+    emptyArchiveTitle: 'Arşiv boşaltılsın mı?',
+    emptyArchiveMessage: (n) => `Arşivdeki ${n} kart kalıcı olarak silinecek. Bu işlem geri alınamaz.`,
+  },
+
+  en: {
+    selectBoard: 'Select board',
+    boardActions: 'Board actions',
+    searchPlaceholder: 'Search cards  ( / )',
+    searchCards: 'Search cards',
+    filterPriority: 'Filter by priority',
+    allPriorities: 'All priorities',
+    noPriority: 'No priority',
+    filterDue: 'Filter by due date',
+    allDates: 'All dates',
+    overdue: 'Overdue',
+    today: 'Today',
+    tomorrow: 'Tomorrow',
+    yesterday: 'Yesterday',
+    next7Days: 'Next 7 days',
+    noDueDate: 'No due date',
+    filterLabel: 'Filter by label',
+    allLabels: 'All labels',
+    clearFilters: 'Clear filters',
+    archive: 'Archive',
+    toggleTheme: 'Toggle theme',
+    toLight: 'Switch to light theme',
+    toDark: 'Switch to dark theme',
+    changeLanguage: 'Change language',
+    langTitle: "Language: English · Türkçe'ye geç",
+    boardRegion: 'Kanban board',
+    cardTitle: 'Card title',
+    close: 'Close',
+    closeEsc: 'Close (Esc)',
+    titleRequired: 'The card title cannot be empty.',
+    description: 'Description',
+    descriptionPlaceholder: 'Details, notes, links…',
+    checklist: 'Checklist',
+    addItemPlaceholder: '+ Add item (Enter)',
+    newChecklistItem: 'New checklist item',
+    column: 'Column',
+    priority: 'Priority',
+    dueDate: 'Due date',
+    labels: 'Labels',
+    addLabel: 'Add label',
+    archiveCard: 'Archive',
+    delete: 'Delete',
+    saveHint: 'Ctrl + Enter to save',
+    cancel: 'Cancel',
+    save: 'Save',
+    emptyArchive: 'Empty archive',
+    searchArchivePlaceholder: 'Search archive…',
+    searchArchive: 'Search archive',
+    dismiss: 'Cancel',
+    ok: 'OK',
+    'prio.urgent': 'Urgent',
+    'prio.high': 'High',
+    'prio.medium': 'Medium',
+    'prio.low': 'Low',
+    'prio.none': 'None',
+
+    'default.board': 'My Work',
+    'default.todo': 'To Do',
+    'default.doing': 'In Progress',
+    'default.done': 'Done',
+    'fallback.board': 'Board',
+    'fallback.column': 'Column',
+
+    dueOn: (d) => `Due ${d}`,
+    dueOverdue: (d, n) => `Due ${d} · ${n} ${plural(n, 'day', 'days')} overdue`,
+    dueToday: (d) => `Due today (${d})`,
+    dueLeft: (d, n) => `Due ${d} · ${n} ${plural(n, 'day', 'days')} left`,
+
+    staleData: 'The data was changed in another tab. The latest version has been loaded and your last change was not applied.',
+    saved: 'Saved',
+    lastSaved: (s) => `Last saved: ${s}`,
+    saving: 'Saving…',
+    saveFailed: '⚠ Not saved',
+    saveFailedTitle: 'The server cannot be reached. The Kanban window may have been closed. Saving will be retried every few seconds.',
+    fatalTitle: 'Could not connect to the server',
+    fatalText: 'Start the app with Kanban.bat in the project folder, then reload this page.',
+    retry: 'Try again',
+    undo: 'Undo',
+
+    statCards: (n) => cardsEn(n),
+    statOverdue: (n) => `${n} overdue`,
+    statDone: (n) => `${n} done`,
+    showOverdue: 'Show overdue cards',
+    addColumn: 'Add column',
+    renameHint: (name) => `${name} (double-click to rename)`,
+    columnActions: 'Column actions',
+    columnActionsFor: (name) => `${name} column actions`,
+    countTitle: (n, limit, over) => `${cardsEn(n)}${limit ? ` · limit ${limit}` : ''}${over ? ' (over the limit)' : ''}`,
+    dragColumn: 'Drag to move the column',
+    doneColumn: 'Done column',
+    noMatches: 'No cards match the filters',
+    addCard: 'Add card',
+    untitled: 'Untitled card',
+    hasDescription: 'Has a description',
+    cardArchived: 'Card archived',
+    cardDeleted: 'Card deleted',
+    newColumn: 'New column',
+    columnName: 'Column name',
+    columnNameExample: 'e.g. On Hold',
+    add: 'Add',
+    renameColumn: 'Rename column',
+    wipTitle: 'Card limit (WIP)',
+    wipMessage: 'How many cards can this column hold at once? The column turns red when the limit is exceeded. Leave empty to remove the limit.',
+    wipLabel: 'Maximum cards',
+    nowDoneColumn: (name) => `“${name}” is now a done column: its cards never count as overdue, and their completion date is recorded.`,
+    nowRegularColumn: (name) => `“${name}” is now a regular column.`,
+    sortedByPriority: 'Column sorted by priority',
+    sortedByDue: 'Column sorted by due date',
+    cardsArchived: (n) => `${cardsEn(n)} archived`,
+    deleteColumnTitle: 'Delete this column?',
+    deleteColumnMessage: (name, n) => `The “${name}” column will be deleted. Its ${cardsEn(n)} will be moved to the archive.`,
+    deleteColumn: 'Delete column',
+    columnDeleted: (name) => `Column “${name}” deleted`,
+    rename: 'Rename',
+    wipCurrent: (n) => `Card limit: ${n}`,
+    wipSet: 'Set card limit (WIP)',
+    sortByPriority: 'Sort by priority',
+    sortByDue: 'Sort by due date',
+    moveLeft: 'Move left',
+    moveRight: 'Move right',
+    archiveAll: 'Archive all cards',
+    newBoard: 'New board',
+    boardName: 'Board name',
+    boardNameExample: 'e.g. Home',
+    create: 'Create',
+    renameBoard: 'Rename board',
+    lastBoard: 'The last board cannot be deleted. Create a new board first.',
+    deleteBoardTitle: 'Delete this board?',
+    deleteBoardMessage: (name, n) => `The “${name}” board will be deleted together with its ${cardsEn(n)}, archived ones included.`,
+    deleteBoard: 'Delete board',
+    boardDeleted: (name) => `Board “${name}” deleted`,
+    backupFileName: (d) => `kanban-backup-${d}.json`,
+    importNotJson: 'Could not read the file: it is not a valid JSON file.',
+    importNotBackup: 'This file does not look like a Kanban backup.',
+    importTitle: 'Restore from backup?',
+    importMessage: (n) => `All current boards will be replaced with the ${n} ${plural(n, 'board', 'boards')} in the file.`,
+    restore: 'Restore',
+    importDone: 'Backup restored',
+    downloadBackup: 'Download backup (JSON)',
+    restoreBackup: 'Restore from backup…',
+
+    newCard: 'New card',
+    cardDetails: 'Card details',
+    cardGone: 'This card was deleted or archived in another window, so your changes could not be saved.',
+    discardNewTitle: 'Close without adding the card?',
+    discardEditTitle: 'Close without saving your changes?',
+    discardNewMessage: 'What you entered will be lost.',
+    discardEditMessage: 'Your changes to this card will be lost.',
+    discard: 'Close without saving',
+    removeLabel: 'Remove label',
+    removeLabelNamed: (name) => `Remove label ${name}`,
+    markDone: 'Mark as done',
+    itemText: 'Item text',
+    deleteItem: 'Delete item',
+    created: (s) => `Created: ${s}`,
+    updated: (s) => `Updated: ${s}`,
+    completed: (s) => `Completed: ${s}`,
+
+    archiveOf: (name) => `Archive · ${name}`,
+    archiveNoMatches: 'No cards match your search.',
+    archiveEmpty: 'The archive is empty. Archive a card or a whole column to clear finished work off the board.',
+    archivedFrom: (name, s) => (name ? `From “${name}” · ${s}` : `From an unknown column · ${s}`),
+    deletePermanently: 'Delete permanently',
+    restoreNeedsColumn: 'Add a column first, then restore the card.',
+    restoredTo: (name) => `Card restored to “${name}”.`,
+    deleteArchivedTitle: 'Delete this card permanently?',
+    deleteArchivedMessage: (title) => `“${title}” will be deleted. This cannot be undone.`,
+    emptyArchiveTitle: 'Empty the archive?',
+    emptyArchiveMessage: (n) => `${n} archived ${plural(n, 'card', 'cards')} will be permanently deleted. This cannot be undone.`,
+  },
+};
+
+/** Kayıtlı tercih yoksa tarayıcının (masaüstünde Windows'un) diline göre seçer. */
+function detectLang() {
+  const saved = readLocal(LS_LANG);
+  if (LANGS.includes(saved)) return saved;
+  const preferred = navigator.languages?.[0] || navigator.language || '';
+  return preferred.toLowerCase().startsWith('tr') ? 'tr' : 'en';
+}
+
+function localeFor(language) {
+  if (language === 'tr') return 'tr-TR';
+  const nav = navigator.language || '';
+  return nav.toLowerCase().startsWith('en') ? nav : 'en-US';
+}
+
+let lang = detectLang();
+let LOCALE = localeFor(lang);
+
+/** Çeviri: metin ya da metni üreten işlev; işleve verilen değerler args ile gelir. */
+function t(key, ...args) {
+  const value = I18N[lang][key] ?? I18N.tr[key] ?? key;
+  return typeof value === 'function' ? value(...args) : value;
+}
+
 const PRIORITY_RANK = { urgent: 0, high: 1, medium: 2, low: 3, '': 4 };
-const priorityLabel = (id) => PRIORITIES.find((p) => p.id === id)?.label ?? '';
+const priorityLabel = (id) => (id ? t(`prio.${id}`) : '');
 
 const LABEL_HUES = [212, 152, 32, 276, 352, 186, 96, 318, 246, 12];
 
@@ -62,6 +437,7 @@ const ui = {
   scrollToEndColumnId: null,
   menuAnchor: null,
   skipMenuFor: null,
+  saveKind: null,
 };
 
 const saver = { timer: null, inFlight: false, dirty: false, failing: false };
@@ -109,7 +485,7 @@ function writeLocal(key, value) {
   try { localStorage.setItem(key, value); } catch { /* yoksay */ }
 }
 
-const lower = (s) => String(s).toLocaleLowerCase('tr');
+const lower = (s) => String(s).toLocaleLowerCase(LOCALE);
 const nowIso = () => new Date().toISOString();
 const pad = (n) => String(n).padStart(2, '0');
 const toDateStr = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -125,17 +501,21 @@ function parseDateStr(s) {
 }
 const daysBetween = (a, b) => Math.round((parseDateStr(b) - parseDateStr(a)) / 86400000);
 
-const fmtShort = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short' });
-const fmtShortYear = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' });
-const fmtLong = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' });
-const fmtStamp = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'medium', timeStyle: 'short' });
+let fmtShort, fmtShortYear, fmtLong, fmtStamp;
+function buildFormatters() {
+  fmtShort = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short' });
+  fmtShortYear = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
+  fmtLong = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' });
+  fmtStamp = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium', timeStyle: 'short' });
+}
+buildFormatters();
 
 const formatStamp = (iso) => (iso ? fmtStamp.format(new Date(iso)) : '—');
 
 function dueText(due) {
-  if (due === todayStr()) return 'Bugün';
-  if (due === todayStr(1)) return 'Yarın';
-  if (due === todayStr(-1)) return 'Dün';
+  if (due === todayStr()) return t('today');
+  if (due === todayStr(1)) return t('tomorrow');
+  if (due === todayStr(-1)) return t('yesterday');
   const d = parseDateStr(due);
   return (d.getFullYear() === new Date().getFullYear() ? fmtShort : fmtShortYear).format(d);
 }
@@ -153,16 +533,17 @@ function dueState(card, column) {
 
 function dueTitle(due, ds) {
   const full = fmtLong.format(parseDateStr(due));
-  if (ds === 'done') return `Bitiş: ${full}`;
+  if (ds === 'done') return t('dueOn', full);
   const diff = daysBetween(todayStr(), due);
-  if (diff < 0) return `Bitiş: ${full} · ${-diff} gün gecikti`;
-  if (diff === 0) return `Bitiş: bugün (${full})`;
-  return `Bitiş: ${full} · ${diff} gün kaldı`;
+  if (diff < 0) return t('dueOverdue', full, -diff);
+  if (diff === 0) return t('dueToday', full);
+  return t('dueLeft', full, diff);
 }
 
 function labelHue(name) {
   let hash = 0;
-  for (const ch of lower(name)) hash = (hash * 31 + ch.codePointAt(0)) >>> 0;
+  // Dil değişince etiket renkleri değişmesin diye küçük harfe hep aynı kurala göre çevrilir.
+  for (const ch of String(name).toLocaleLowerCase('tr')) hash = (hash * 31 + ch.codePointAt(0)) >>> 0;
   return LABEL_HUES[hash % LABEL_HUES.length];
 }
 const labelChip = (name, ...extra) => h('span', { class: 'label', style: `--h:${labelHue(name)}` }, name, extra);
@@ -182,7 +563,7 @@ function makeBoard(name) {
     id: uid(),
     name,
     createdAt: nowIso(),
-    columns: [makeColumn('Yapılacaklar'), makeColumn('Devam Ediyor'), makeColumn('Tamamlandı', true)],
+    columns: [makeColumn(t('default.todo')), makeColumn(t('default.doing')), makeColumn(t('default.done'), true)],
     archive: [],
   };
 }
@@ -208,12 +589,12 @@ function normalizeData(data) {
   data.boards = Array.isArray(data.boards) ? data.boards.filter((b) => b && typeof b === 'object') : [];
   for (const board of data.boards) {
     board.id ||= uid();
-    board.name = String(board.name || 'Pano');
+    board.name = String(board.name || t('fallback.board'));
     board.columns = Array.isArray(board.columns) ? board.columns.filter((c) => c && typeof c === 'object') : [];
     board.archive = Array.isArray(board.archive) ? board.archive.filter((c) => c && typeof c === 'object') : [];
     for (const col of board.columns) {
       col.id ||= uid();
-      col.name = String(col.name || 'Sütun');
+      col.name = String(col.name || t('fallback.column'));
       col.wipLimit = Number.isInteger(col.wipLimit) && col.wipLimit > 0 ? col.wipLimit : null;
       col.done = Boolean(col.done);
       col.cards = Array.isArray(col.cards) ? col.cards.filter((c) => c && typeof c === 'object') : [];
@@ -221,7 +602,7 @@ function normalizeData(data) {
     }
     board.archive.forEach(normalizeCard);
   }
-  if (!data.boards.length) data.boards.push(makeBoard('İşlerim'));
+  if (!data.boards.length) data.boards.push(makeBoard(t('default.board')));
   return data;
 }
 
@@ -266,7 +647,7 @@ function findCard(cardId, board = currentBoard()) {
 function allLabels(board = currentBoard()) {
   const map = new Map();
   for (const col of board.columns) for (const card of col.cards) for (const l of card.labels) map.set(lower(l), l);
-  return [...map.values()].sort((a, b) => a.localeCompare(b, 'tr'));
+  return [...map.values()].sort((a, b) => a.localeCompare(b, LOCALE));
 }
 
 function setCompletion(card, column) {
@@ -304,7 +685,7 @@ async function flushSave() {
       // Başka bir sekme ya da pencere daha önce kaydetmiş: güncel veriyi al.
       saver.dirty = false;
       applyServerState(body);
-      toast('Veriler başka bir sekmede değişmiş. Güncel hâli yüklendi; son değişikliğiniz uygulanmadı.');
+      toast(t('staleData'));
     } else if (!res.ok) {
       throw new Error(body.error || `HTTP ${res.status}`);
     } else {
@@ -332,6 +713,7 @@ async function flushSave() {
  * şey varsa kullanıcıya sorar, cevaba göre taslağı kaydeder ya da bırakır.
  */
 window.kanbanUnsavedCard = () => (isDraftDirty() ? editor.mode : '');
+window.kanbanLang = () => lang;
 window.kanbanSaveCard = () => saveCardDialog();
 window.kanbanDiscardCard = () => {
   closeCardDialog();
@@ -369,17 +751,18 @@ window.kanbanFlushSync = function kanbanFlushSync() {
 };
 
 function setSaveStatus(kind) {
+  ui.saveKind = kind;
   const el = $('#saveStatus');
   el.className = `save-status ${kind}`;
   if (kind === 'saved') {
-    el.replaceChildren(icon('check'), 'Kaydedildi');
-    el.title = `Son kayıt: ${formatStamp(state.savedAt)}`;
+    el.replaceChildren(icon('check'), t('saved'));
+    el.title = t('lastSaved', formatStamp(state.savedAt));
   } else if (kind === 'saving') {
-    el.replaceChildren('Kaydediliyor…');
+    el.replaceChildren(t('saving'));
     el.title = '';
   } else {
-    el.replaceChildren('⚠ Kaydedilemedi');
-    el.title = 'Sunucuya ulaşılamıyor. Kanban penceresi kapanmış olabilir. Değişiklikler birkaç saniyede bir yeniden denenecek.';
+    el.replaceChildren(t('saveFailed'));
+    el.title = t('saveFailedTitle');
   }
 }
 
@@ -398,7 +781,8 @@ async function loadInitial() {
     const res = await fetch('/api/state', { cache: 'no-store' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     applyServerState(await res.json());
-    setSaveStatus('saved');
+    if (localizeUntouchedDefaults()) render();
+    setSaveStatus(saver.dirty ? 'saving' : 'saved');
   } catch (err) {
     console.error(err);
     showFatal();
@@ -419,9 +803,9 @@ async function refreshFromServer() {
 function showFatal() {
   $('#board').replaceChildren(
     h('div', { class: 'fatal' },
-      h('h2', {}, 'Sunucuya bağlanılamadı'),
-      h('p', {}, 'Uygulamayı proje klasöründeki Kanban.bat dosyasıyla başlatın, ardından bu sayfayı yenileyin.'),
-      h('button', { type: 'button', class: 'btn primary', onclick: () => location.reload() }, 'Yeniden dene'),
+      h('h2', {}, t('fatalTitle')),
+      h('p', {}, t('fatalText')),
+      h('button', { type: 'button', class: 'btn primary', onclick: () => location.reload() }, t('retry')),
     ),
   );
 }
@@ -433,7 +817,7 @@ function withUndo(message, mutate) {
   mutate();
   commit();
   toast(message, {
-    actionLabel: 'Geri al',
+    actionLabel: t('undo'),
     onAction: () => {
       state.data = snapshot;
       state.boardId = boardId;
@@ -474,17 +858,17 @@ function renderHeader() {
     }
   }
   $('#boardStats').replaceChildren(...[
-    h('span', {}, `${total} kart`),
+    h('span', {}, t('statCards', total)),
     overdue
-      ? h('button', { type: 'button', class: 'stat-overdue', title: 'Gecikmiş kartları göster', onclick: () => setFilter('due', 'overdue') }, `${overdue} gecikmiş`)
+      ? h('button', { type: 'button', class: 'stat-overdue', title: t('showOverdue'), onclick: () => setFilter('due', 'overdue') }, t('statOverdue', overdue))
       : null,
-    done ? h('span', {}, `${done} tamamlandı`) : null,
+    done ? h('span', {}, t('statDone', done)) : null,
   ].filter(Boolean));
 
   const labels = allLabels(board);
   if (state.filters.label && !labels.includes(state.filters.label)) state.filters.label = '';
   const labelFilter = $('#labelFilter');
-  labelFilter.replaceChildren(h('option', { value: '' }, 'Tüm etiketler'), ...labels.map((l) => h('option', { value: l }, l)));
+  labelFilter.replaceChildren(h('option', { value: '' }, t('allLabels')), ...labels.map((l) => h('option', { value: l }, l)));
   labelFilter.value = state.filters.label;
   labelFilter.hidden = labels.length === 0;
 
@@ -515,7 +899,7 @@ function renderBoard() {
   const focusedCardId = active?.classList?.contains('card') ? active.dataset.id : null;
 
   const nodes = board.columns.map((col) => renderColumn(col));
-  nodes.push(h('button', { type: 'button', class: 'add-column', onclick: addColumn }, icon('plus'), 'Sütun ekle'));
+  nodes.push(h('button', { type: 'button', class: 'add-column', onclick: addColumn }, icon('plus'), t('addColumn')));
   boardEl.replaceChildren(...nodes);
 
   boardEl.scrollLeft = scrollLeft;
@@ -534,24 +918,22 @@ function renderColumn(col) {
   const over = col.wipLimit != null && count > col.wipLimit;
   const atLimit = col.wipLimit != null && count === col.wipLimit;
 
-  const title = h('h2', { class: 'col-title', title: `${col.name} (yeniden adlandırmak için çift tıklayın)` }, col.name);
+  const title = h('h2', { class: 'col-title', title: t('renameHint', col.name) }, col.name);
   title.addEventListener('dblclick', () => startInlineRename(title, col.id));
 
   const menuBtn = h('button', {
     type: 'button',
     class: 'icon-btn',
-    title: 'Sütun işlemleri',
-    'aria-label': `${col.name} sütun işlemleri`,
+    title: t('columnActions'),
+    'aria-label': t('columnActionsFor', col.name),
     'aria-haspopup': 'menu',
   }, icon('dots'));
   menuBtn.addEventListener('click', () => openColumnMenu(menuBtn, col.id));
 
-  const countTitle = col.wipLimit
-    ? `${count} kart · limit ${col.wipLimit}${over ? ' (limit aşıldı)' : ''}`
-    : `${count} kart`;
+  const countTitle = t('countTitle', count, col.wipLimit, over);
 
-  const header = h('header', { class: 'col-header', draggable: 'true', title: 'Sütunu taşımak için sürükleyin' },
-    col.done ? h('span', { class: 'col-done-icon', title: 'Tamamlanan işler sütunu' }, icon('done')) : null,
+  const header = h('header', { class: 'col-header', draggable: 'true', title: t('dragColumn') },
+    col.done ? h('span', { class: 'col-done-icon', title: t('doneColumn') }, icon('done')) : null,
     title,
     h('span', { class: `count-pill col-count${over ? ' over' : atLimit ? ' at-limit' : ''}`, title: countTitle },
       col.wipLimit ? `${count}/${col.wipLimit}` : String(count)),
@@ -559,10 +941,10 @@ function renderColumn(col) {
   );
 
   const body = h('div', { class: 'col-body' }, visible.map((card) => renderCard(card, col)));
-  if (!visible.length && count) body.append(h('div', { class: 'col-empty' }, 'Filtreye uyan kart yok'));
+  if (!visible.length && count) body.append(h('div', { class: 'col-empty' }, t('noMatches')));
 
   const footer = h('footer', { class: 'col-footer' },
-    h('button', { type: 'button', class: 'add-card-btn', onclick: () => openNewCard(col.id) }, icon('plus'), 'Kart ekle'),
+    h('button', { type: 'button', class: 'add-card-btn', onclick: () => openNewCard(col.id) }, icon('plus'), t('addCard')),
   );
 
   return h('section', {
@@ -583,11 +965,11 @@ function renderCard(card, col) {
   el.addEventListener('keydown', (e) => onCardKeydown(e, card.id));
 
   if (card.labels.length) el.append(h('div', { class: 'card-labels' }, card.labels.map((l) => labelChip(l))));
-  el.append(h('div', { class: 'card-title' }, card.title || 'Başlıksız kart'));
+  el.append(h('div', { class: 'card-title' }, card.title || t('untitled')));
 
   const meta = [];
   if (card.priority) {
-    meta.push(h('span', { class: `badge prio-${card.priority}`, title: 'Öncelik' }, h('span', { class: 'prio-dot' }), priorityLabel(card.priority)));
+    meta.push(h('span', { class: `badge prio-${card.priority}`, title: t('priority') }, h('span', { class: 'prio-dot' }), priorityLabel(card.priority)));
   }
   if (card.due) {
     const ds = dueState(card, col);
@@ -596,9 +978,9 @@ function renderCard(card, col) {
   if (card.checklist.length) {
     const doneCount = card.checklist.filter((i) => i.done).length;
     const complete = doneCount === card.checklist.length;
-    meta.push(h('span', { class: `badge${complete ? ' complete' : ''}`, title: 'Kontrol listesi' }, icon('checklist'), `${doneCount}/${card.checklist.length}`));
+    meta.push(h('span', { class: `badge${complete ? ' complete' : ''}`, title: t('checklist') }, icon('checklist'), `${doneCount}/${card.checklist.length}`));
   }
-  if (card.description.trim()) meta.push(h('span', { class: 'badge', title: 'Açıklaması var' }, icon('text')));
+  if (card.description.trim()) meta.push(h('span', { class: 'badge', title: t('hasDescription') }, icon('text')));
   if (meta.length) el.append(h('div', { class: 'card-meta' }, meta));
   return el;
 }
@@ -687,18 +1069,18 @@ function archiveCard(cardId) {
   const board = currentBoard();
   const found = findCard(cardId, board);
   if (!found) return;
-  withUndo('Kart arşivlendi', () => archiveCardData(board, found));
+  withUndo(t('cardArchived'), () => archiveCardData(board, found));
 }
 
 function deleteCard(cardId) {
   const found = findCard(cardId);
   if (!found) return;
-  withUndo('Kart silindi', () => found.column.cards.splice(found.index, 1));
+  withUndo(t('cardDeleted'), () => found.column.cards.splice(found.index, 1));
 }
 
 // ================================================================ Sütun işlemleri
 async function addColumn() {
-  const name = await askText({ title: 'Yeni sütun', label: 'Sütun adı', placeholder: 'Örn. Beklemede', okText: 'Ekle' });
+  const name = await askText({ title: t('newColumn'), label: t('columnName'), placeholder: t('columnNameExample'), okText: t('add') });
   if (!name?.trim()) return;
   currentBoard().columns.push(makeColumn(name.trim().slice(0, 80)));
   commit();
@@ -711,7 +1093,7 @@ function startInlineRename(titleEl, columnId) {
   if (!col) return;
   const header = titleEl.parentElement;
   header.draggable = false;
-  const input = h('input', { class: 'control col-title-input', value: col.name, maxlength: '80', 'aria-label': 'Sütun adı' });
+  const input = h('input', { class: 'control col-title-input', value: col.name, maxlength: '80', 'aria-label': t('columnName') });
   titleEl.replaceWith(input);
   input.focus();
   input.select();
@@ -738,7 +1120,7 @@ function startInlineRename(titleEl, columnId) {
 async function renameColumn(columnId) {
   const col = findColumn(columnId);
   if (!col) return;
-  const name = await askText({ title: 'Sütunu yeniden adlandır', label: 'Sütun adı', value: col.name, okText: 'Kaydet' });
+  const name = await askText({ title: t('renameColumn'), label: t('columnName'), value: col.name, okText: t('save') });
   const c = findColumn(columnId);
   if (!c || !name?.trim()) return;
   c.name = name.trim().slice(0, 80);
@@ -749,12 +1131,12 @@ async function setWipLimit(columnId) {
   const col = findColumn(columnId);
   if (!col) return;
   const value = await askText({
-    title: 'Kart limiti (WIP)',
-    message: 'Bu sütunda aynı anda en fazla kaç kart bulunsun? Limit aşılınca sütun kırmızıyla işaretlenir. Limiti kaldırmak için boş bırakın.',
-    label: 'En fazla kart',
+    title: t('wipTitle'),
+    message: t('wipMessage'),
+    label: t('wipLabel'),
     value: col.wipLimit ?? '',
     type: 'number',
-    okText: 'Kaydet',
+    okText: t('save'),
   });
   const c = findColumn(columnId);
   if (value == null || !c) return;
@@ -769,9 +1151,7 @@ function toggleDoneColumn(columnId) {
   col.done = !col.done;
   for (const card of col.cards) setCompletion(card, col);
   commit();
-  toast(col.done
-    ? `“${col.name}” artık tamamlanan işler sütunu: buradaki kartlar gecikmiş sayılmaz ve tamamlanma tarihi kaydedilir.`
-    : `“${col.name}” artık normal bir sütun.`);
+  toast(col.done ? t('nowDoneColumn', col.name) : t('nowRegularColumn', col.name));
 }
 
 function sortColumn(columnId, by) {
@@ -781,7 +1161,7 @@ function sortColumn(columnId, by) {
   const compare = by === 'priority'
     ? (a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] || dueKey(a).localeCompare(dueKey(b))
     : (a, b) => dueKey(a).localeCompare(dueKey(b)) || PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
-  withUndo(by === 'priority' ? 'Sütun önceliğe göre sıralandı' : 'Sütun bitiş tarihine göre sıralandı', () => col.cards.sort(compare));
+  withUndo(by === 'priority' ? t('sortedByPriority') : t('sortedByDue'), () => col.cards.sort(compare));
 }
 
 function moveColumn(columnId, delta) {
@@ -798,7 +1178,7 @@ function archiveAllInColumn(columnId) {
   const col = findColumn(columnId, board);
   if (!col?.cards.length) return;
   const n = col.cards.length;
-  withUndo(`${n} kart arşivlendi`, () => {
+  withUndo(t('cardsArchived', n), () => {
     while (col.cards.length) archiveCardData(board, { column: col, index: col.cards.length - 1, card: col.cards[col.cards.length - 1] });
   });
 }
@@ -810,14 +1190,14 @@ async function deleteColumn(columnId) {
   const n = col.cards.length;
   if (n) {
     const ok = await confirmBox({
-      title: 'Sütun silinsin mi?',
-      message: `“${col.name}” sütunu silinecek. İçindeki ${n} kart arşive taşınacak.`,
-      okText: 'Sütunu sil',
+      title: t('deleteColumnTitle'),
+      message: t('deleteColumnMessage', col.name, n),
+      okText: t('deleteColumn'),
       danger: true,
     });
     if (!ok) return;
   }
-  withUndo(`“${col.name}” sütunu silindi`, () => {
+  withUndo(t('columnDeleted', col.name), () => {
     const c = findColumn(columnId, board);
     if (!c) return;
     while (c.cards.length) archiveCardData(board, { column: c, index: c.cards.length - 1, card: c.cards[c.cards.length - 1] });
@@ -831,19 +1211,19 @@ function openColumnMenu(anchor, columnId) {
   if (!col) return;
   const index = board.columns.indexOf(col);
   openMenu(anchor, [
-    { label: 'Kart ekle', icon: 'plus', onClick: () => openNewCard(col.id) },
-    { label: 'Yeniden adlandır', icon: 'edit', onClick: () => renameColumn(col.id) },
-    { label: col.wipLimit ? `Kart limiti: ${col.wipLimit}` : 'Kart limiti (WIP) koy', icon: 'limit', onClick: () => setWipLimit(col.id) },
-    { label: 'Tamamlanan işler sütunu', icon: 'done', checked: col.done, onClick: () => toggleDoneColumn(col.id) },
+    { label: t('addCard'), icon: 'plus', onClick: () => openNewCard(col.id) },
+    { label: t('rename'), icon: 'edit', onClick: () => renameColumn(col.id) },
+    { label: col.wipLimit ? t('wipCurrent', col.wipLimit) : t('wipSet'), icon: 'limit', onClick: () => setWipLimit(col.id) },
+    { label: t('doneColumn'), icon: 'done', checked: col.done, onClick: () => toggleDoneColumn(col.id) },
     '-',
-    { label: 'Önceliğe göre sırala', icon: 'sortPriority', disabled: col.cards.length < 2, onClick: () => sortColumn(col.id, 'priority') },
-    { label: 'Bitiş tarihine göre sırala', icon: 'calendar', disabled: col.cards.length < 2, onClick: () => sortColumn(col.id, 'due') },
+    { label: t('sortByPriority'), icon: 'sortPriority', disabled: col.cards.length < 2, onClick: () => sortColumn(col.id, 'priority') },
+    { label: t('sortByDue'), icon: 'calendar', disabled: col.cards.length < 2, onClick: () => sortColumn(col.id, 'due') },
     '-',
-    { label: 'Sola taşı', icon: 'left', disabled: index === 0, onClick: () => moveColumn(col.id, -1) },
-    { label: 'Sağa taşı', icon: 'right', disabled: index === board.columns.length - 1, onClick: () => moveColumn(col.id, 1) },
+    { label: t('moveLeft'), icon: 'left', disabled: index === 0, onClick: () => moveColumn(col.id, -1) },
+    { label: t('moveRight'), icon: 'right', disabled: index === board.columns.length - 1, onClick: () => moveColumn(col.id, 1) },
     '-',
-    { label: 'Tüm kartları arşivle', icon: 'archive', disabled: !col.cards.length, onClick: () => archiveAllInColumn(col.id) },
-    { label: 'Sütunu sil', icon: 'trash', danger: true, onClick: () => deleteColumn(col.id) },
+    { label: t('archiveAll'), icon: 'archive', disabled: !col.cards.length, onClick: () => archiveAllInColumn(col.id) },
+    { label: t('deleteColumn'), icon: 'trash', danger: true, onClick: () => deleteColumn(col.id) },
   ]);
 }
 
@@ -857,7 +1237,7 @@ function switchBoard(boardId) {
 }
 
 async function createBoard() {
-  const name = await askText({ title: 'Yeni pano', label: 'Pano adı', placeholder: 'Örn. Ev işleri', okText: 'Oluştur' });
+  const name = await askText({ title: t('newBoard'), label: t('boardName'), placeholder: t('boardNameExample'), okText: t('create') });
   if (!name?.trim()) return;
   const board = makeBoard(name.trim().slice(0, 80));
   state.data.boards.push(board);
@@ -868,7 +1248,7 @@ async function createBoard() {
 
 async function renameBoard() {
   const board = currentBoard();
-  const name = await askText({ title: 'Panoyu yeniden adlandır', label: 'Pano adı', value: board.name, okText: 'Kaydet' });
+  const name = await askText({ title: t('renameBoard'), label: t('boardName'), value: board.name, okText: t('save') });
   if (!name?.trim()) return;
   board.name = name.trim().slice(0, 80);
   commit();
@@ -877,19 +1257,19 @@ async function renameBoard() {
 async function deleteBoard() {
   const boards = state.data.boards;
   if (boards.length < 2) {
-    toast('Son pano silinemez. Önce yeni bir pano oluşturun.');
+    toast(t('lastBoard'));
     return;
   }
   const board = currentBoard();
   const cardCount = board.columns.reduce((n, c) => n + c.cards.length, 0) + board.archive.length;
   const ok = await confirmBox({
-    title: 'Pano silinsin mi?',
-    message: `“${board.name}” panosu, arşivi dahil ${cardCount} kartıyla birlikte silinecek.`,
-    okText: 'Panoyu sil',
+    title: t('deleteBoardTitle'),
+    message: t('deleteBoardMessage', board.name, cardCount),
+    okText: t('deleteBoard'),
     danger: true,
   });
   if (!ok) return;
-  withUndo(`“${board.name}” panosu silindi`, () => {
+  withUndo(t('boardDeleted', board.name), () => {
     boards.splice(boards.indexOf(board), 1);
     state.boardId = boards[0].id;
     writeLocal(LS_BOARD, state.boardId);
@@ -900,7 +1280,7 @@ function exportData() {
   const payload = { app: 'yerel-kanban', schema: 1, exportedAt: nowIso(), data: state.data };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
-  const a = h('a', { href: url, download: `kanban-yedek-${todayStr()}.json` });
+  const a = h('a', { href: url, download: t('backupFileName', todayStr()) });
   document.body.append(a);
   a.click();
   a.remove();
@@ -912,24 +1292,24 @@ async function importData(file) {
   try {
     parsed = JSON.parse(await file.text());
   } catch {
-    toast('Dosya okunamadı: geçerli bir JSON dosyası değil.');
+    toast(t('importNotJson'));
     return;
   }
   const data = parsed?.data?.boards ? parsed.data : parsed;
   const valid = Array.isArray(data?.boards) && data.boards.length > 0
     && data.boards.every((b) => b && Array.isArray(b.columns) && b.columns.every((c) => c && Array.isArray(c.cards)));
   if (!valid) {
-    toast('Bu dosya bir Kanban yedeğine benzemiyor.');
+    toast(t('importNotBackup'));
     return;
   }
   const ok = await confirmBox({
-    title: 'Yedekten geri yüklensin mi?',
-    message: `Şu anki tüm panolar, dosyadaki ${data.boards.length} panoyla değiştirilecek.`,
-    okText: 'Geri yükle',
+    title: t('importTitle'),
+    message: t('importMessage', data.boards.length),
+    okText: t('restore'),
     danger: true,
   });
   if (!ok) return;
-  withUndo('Yedek geri yüklendi', () => {
+  withUndo(t('importDone'), () => {
     state.data = normalizeData(structuredClone(data));
     state.boardId = state.data.boards[0].id;
     writeLocal(LS_BOARD, state.boardId);
@@ -938,12 +1318,12 @@ async function importData(file) {
 
 function openBoardMenu(anchor) {
   openMenu(anchor, [
-    { label: 'Yeni pano', icon: 'plus', onClick: createBoard },
-    { label: 'Panoyu yeniden adlandır', icon: 'edit', onClick: renameBoard },
-    { label: 'Panoyu sil', icon: 'trash', danger: true, disabled: state.data.boards.length < 2, onClick: deleteBoard },
+    { label: t('newBoard'), icon: 'plus', onClick: createBoard },
+    { label: t('renameBoard'), icon: 'edit', onClick: renameBoard },
+    { label: t('deleteBoard'), icon: 'trash', danger: true, disabled: state.data.boards.length < 2, onClick: deleteBoard },
     '-',
-    { label: 'Yedeği indir (JSON)', icon: 'download', onClick: exportData },
-    { label: 'Yedekten geri yükle…', icon: 'upload', onClick: () => $('#importFile').click() },
+    { label: t('downloadBackup'), icon: 'download', onClick: exportData },
+    { label: t('restoreBackup'), icon: 'upload', onClick: () => $('#importFile').click() },
   ]);
 }
 
@@ -992,7 +1372,7 @@ function showCardDialog({ mode, cardId, columnId, draft }) {
   Object.assign(editor, { mode, cardId, columnId, draft, focusCardId: null });
   editor.baseline = draftSnapshot();
   const isNew = mode === 'new';
-  cd.dialog.setAttribute('aria-label', isNew ? 'Yeni kart' : 'Kart ayrıntısı');
+  cd.dialog.setAttribute('aria-label', isNew ? t('newCard') : t('cardDetails'));
   // Arşivle ve Sil yalnızca panoya kaydedilmiş bir kart için anlamlı.
   cd.archive.hidden = isNew;
   cd.remove.hidden = isNew;
@@ -1083,7 +1463,7 @@ function saveCardDialog() {
   } else if (draftSnapshot() !== editor.baseline) {
     const found = findCard(editor.cardId, board);
     if (!found) {
-      toast('Bu kart başka bir pencerede silinmiş ya da arşivlenmiş; değişiklikler kaydedilemedi.');
+      toast(t('cardGone'));
       closeCardDialog();
       return true;
     }
@@ -1111,9 +1491,9 @@ async function requestCloseCardDialog() {
   if (isDraftDirty()) {
     const isNew = editor.mode === 'new';
     const discard = await confirmBox({
-      title: isNew ? 'Kart eklenmeden kapatılsın mı?' : 'Değişiklikler kaydedilmeden kapatılsın mı?',
-      message: isNew ? 'Girdiğiniz bilgiler kaybolacak.' : 'Bu kartta yaptığınız değişiklikler kaybolacak.',
-      okText: 'Kaydetmeden kapat',
+      title: isNew ? t('discardNewTitle') : t('discardEditTitle'),
+      message: isNew ? t('discardNewMessage') : t('discardEditMessage'),
+      okText: t('discard'),
       danger: true,
     });
     if (!discard) return;
@@ -1127,8 +1507,8 @@ function renderCardLabels(card) {
     h('button', {
       type: 'button',
       class: 'label-remove',
-      title: 'Etiketi kaldır',
-      'aria-label': `${name} etiketini kaldır`,
+      title: t('removeLabel'),
+      'aria-label': t('removeLabelNamed', name),
       onclick: () => editDraft((c) => { c.labels = c.labels.filter((l) => l !== name); }, { refreshDialog: true }),
     }, '×')));
   cd.labelInput.before(...chips);
@@ -1167,13 +1547,13 @@ function renderChecklist(card) {
     h('input', {
       type: 'checkbox',
       checked: item.done,
-      'aria-label': 'Tamamlandı olarak işaretle',
+      'aria-label': t('markDone'),
       onchange: (e) => updateItem(item.id, (it) => { it.done = e.target.checked; }, true),
     }),
     h('input', {
       class: 'cl-text',
       value: item.text,
-      'aria-label': 'Madde metni',
+      'aria-label': t('itemText'),
       oninput: (e) => updateItem(item.id, (it) => { it.text = e.target.value; }, false),
       onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); cd.clNew.focus(); } },
       onblur: (e) => {
@@ -1185,8 +1565,8 @@ function renderChecklist(card) {
     h('button', {
       type: 'button',
       class: 'icon-btn',
-      title: 'Maddeyi sil',
-      'aria-label': 'Maddeyi sil',
+      title: t('deleteItem'),
+      'aria-label': t('deleteItem'),
       onclick: () => editDraft((c) => { c.checklist = c.checklist.filter((i) => i.id !== item.id); }, { refreshDialog: true }),
     }, icon('x')),
   )));
@@ -1194,9 +1574,9 @@ function renderChecklist(card) {
 
 function renderCardMeta(card) {
   cd.meta.replaceChildren(...[
-    h('div', {}, `Oluşturuldu: ${formatStamp(card.createdAt)}`),
-    h('div', {}, `Güncellendi: ${formatStamp(card.updatedAt)}`),
-    card.completedAt ? h('div', {}, `Tamamlandı: ${formatStamp(card.completedAt)}`) : null,
+    h('div', {}, t('created', formatStamp(card.createdAt))),
+    h('div', {}, t('updated', formatStamp(card.updatedAt))),
+    card.completedAt ? h('div', {}, t('completed', formatStamp(card.completedAt))) : null,
   ].filter(Boolean));
 }
 
@@ -1291,23 +1671,21 @@ function renderArchive() {
   const board = currentBoard();
   const q = lower($('#arSearch').value.trim());
   const items = board.archive.filter((c) => !q || lower([c.title, c.description, ...c.labels].join(' ')).includes(q));
-  $('#arTitle').textContent = `Arşiv · ${board.name}`;
+  $('#arTitle').textContent = t('archiveOf', board.name);
   $('#arClear').hidden = !board.archive.length;
   const list = $('#arList');
   if (!items.length) {
-    list.replaceChildren(h('li', { class: 'ar-empty' }, board.archive.length
-      ? 'Aramaya uyan kart yok.'
-      : 'Arşiv boş. Bitmiş işleri panodan kaldırmak için kartı ya da bütün sütunu arşivleyebilirsiniz.'));
+    list.replaceChildren(h('li', { class: 'ar-empty' }, board.archive.length ? t('archiveNoMatches') : t('archiveEmpty')));
     return;
   }
   list.replaceChildren(...items.map((card) => h('li', { class: 'ar-item' },
     h('div', { class: 'ar-info' },
-      h('div', { class: 'ar-title' }, card.title || 'Başlıksız kart'),
-      h('div', { class: 'ar-sub' }, `${card.archivedFromName || 'Bilinmeyen'} sütunundan · ${formatStamp(card.archivedAt)}`),
+      h('div', { class: 'ar-title' }, card.title || t('untitled')),
+      h('div', { class: 'ar-sub' }, t('archivedFrom', card.archivedFromName, formatStamp(card.archivedAt))),
       card.labels.length ? h('div', { class: 'card-labels' }, card.labels.map((l) => labelChip(l))) : null,
     ),
-    h('button', { type: 'button', class: 'btn small', onclick: () => restoreCard(card.id) }, icon('restore'), 'Geri yükle'),
-    h('button', { type: 'button', class: 'icon-btn danger', title: 'Kalıcı olarak sil', 'aria-label': 'Kalıcı olarak sil', onclick: () => deleteArchived(card.id) }, icon('trash')),
+    h('button', { type: 'button', class: 'btn small', onclick: () => restoreCard(card.id) }, icon('restore'), t('restore')),
+    h('button', { type: 'button', class: 'icon-btn danger', title: t('deletePermanently'), 'aria-label': t('deletePermanently'), onclick: () => deleteArchived(card.id) }, icon('trash')),
   )));
 }
 
@@ -1316,7 +1694,7 @@ function restoreCard(cardId) {
   const index = board.archive.findIndex((c) => c.id === cardId);
   if (index < 0) return;
   if (!board.columns.length) {
-    toast('Kartı geri yüklemek için önce bir sütun ekleyin.');
+    toast(t('restoreNeedsColumn'));
     return;
   }
   const [archived] = board.archive.splice(index, 1);
@@ -1326,7 +1704,7 @@ function restoreCard(cardId) {
   col.cards.push(card);
   commit();
   renderArchive();
-  toast(`Kart “${col.name}” sütununa geri yüklendi.`);
+  toast(t('restoredTo', col.name));
 }
 
 async function deleteArchived(cardId) {
@@ -1334,9 +1712,9 @@ async function deleteArchived(cardId) {
   const card = board.archive.find((c) => c.id === cardId);
   if (!card) return;
   const ok = await confirmBox({
-    title: 'Kart kalıcı olarak silinsin mi?',
-    message: `“${card.title || 'Başlıksız kart'}” silinecek. Bu işlem geri alınamaz.`,
-    okText: 'Kalıcı olarak sil',
+    title: t('deleteArchivedTitle'),
+    message: t('deleteArchivedMessage', card.title || t('untitled')),
+    okText: t('deletePermanently'),
     danger: true,
   });
   if (!ok) return;
@@ -1351,9 +1729,9 @@ async function clearArchive() {
   const n = board.archive.length;
   if (!n) return;
   const ok = await confirmBox({
-    title: 'Arşiv boşaltılsın mı?',
-    message: `Arşivdeki ${n} kart kalıcı olarak silinecek. Bu işlem geri alınamaz.`,
-    okText: 'Arşivi boşalt',
+    title: t('emptyArchiveTitle'),
+    message: t('emptyArchiveMessage', n),
+    okText: t('emptyArchive'),
     danger: true,
   });
   if (!ok) return;
@@ -1437,7 +1815,7 @@ function bindMenu() {
 }
 
 // ================================================================ Soru / onay penceresi
-function openPrompt({ title, message = '', input = null, okText = 'Tamam', danger = false }) {
+function openPrompt({ title, message = '', input = null, okText = t('ok'), danger = false }) {
   const dialog = $('#promptDialog');
   const field = $('#pdInput');
   $('#pdTitle').textContent = title;
@@ -1610,7 +1988,61 @@ function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
   const btn = $('#themeBtn');
   btn.replaceChildren(icon(theme === 'dark' ? 'sun' : 'moon'));
-  btn.title = theme === 'dark' ? 'Açık temaya geç' : 'Koyu temaya geç';
+  btn.title = theme === 'dark' ? t('toLight') : t('toDark');
+}
+
+// ================================================================ Dil seçimi
+/** index.html'deki sabit metinleri (data-i18n ve data-i18n-attr) seçili dile göre doldurur. */
+function applyStaticTexts() {
+  document.documentElement.lang = lang;
+  for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
+  for (const el of document.querySelectorAll('[data-i18n-attr]')) {
+    for (const pair of el.dataset.i18nAttr.split(';')) {
+      const [attr, key] = pair.split(':');
+      el.setAttribute(attr, t(key));
+    }
+  }
+  const langBtn = $('#langBtn');
+  langBtn.textContent = lang.toUpperCase();
+  langBtn.title = t('langTitle');
+  langBtn.setAttribute('aria-label', t('changeLanguage'));
+}
+
+/**
+ * İlk açılışta oluşturulan pano hiç değiştirilmemişse adlarını seçili dile çevirir.
+ * Kullanıcı bir ad değiştirdiyse, kart eklediyse ya da yeni pano açtıysa dokunmaz.
+ */
+function localizeUntouchedDefaults() {
+  const boards = state.data?.boards;
+  if (boards?.length !== 1) return false;
+  const [board] = boards;
+  const cols = board.columns;
+  if (board.archive.length || cols.length !== 3) return false;
+  if (cols.some((c, i) => c.cards.length || c.wipLimit != null || c.done !== (i === 2))) return false;
+  const namesIn = (language) => ['default.board', 'default.todo', 'default.doing', 'default.done'].map((k) => I18N[language][k]);
+  const current = [board.name, ...cols.map((c) => c.name)];
+  const same = (a, b) => a.every((v, i) => v === b[i]);
+  if (!LANGS.some((l) => same(namesIn(l), current))) return false;
+  const wanted = namesIn(lang);
+  if (same(wanted, current)) return false;
+  board.name = wanted[0];
+  cols.forEach((c, i) => { c.name = wanted[i + 1]; });
+  scheduleSave();
+  return true;
+}
+
+function setLanguage(next) {
+  if (!LANGS.includes(next) || next === lang) return;
+  lang = next;
+  LOCALE = localeFor(lang);
+  buildFormatters();
+  writeLocal(LS_LANG, lang);
+  applyStaticTexts();
+  applyTheme(document.documentElement.dataset.theme);
+  if (ui.saveKind) setSaveStatus(ui.saveKind);
+  if (!state.data) return;
+  localizeUntouchedDefaults();
+  render();
 }
 
 // ================================================================ Başlangıç
@@ -1645,6 +2077,7 @@ function bindGlobal() {
     writeLocal(LS_THEME, next);
     applyTheme(next);
   });
+  $('#langBtn').addEventListener('click', () => setLanguage(lang === 'tr' ? 'en' : 'tr'));
 
   $('#importFile').addEventListener('change', (e) => {
     const file = e.target.files?.[0];
@@ -1718,6 +2151,7 @@ function bindGlobal() {
   }, 60000);
 }
 
+applyStaticTexts();
 applyTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
 bindGlobal();
 bindMenu();

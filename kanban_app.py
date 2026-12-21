@@ -28,6 +28,50 @@ import server as core
 APP_TITLE = "Kanban"
 CLOSE_FLUSH_TIMEOUT_S = 3
 
+# Masaüstü uygulamasının kendi mesaj kutuları. Arayüzün metinleri web/app.js'te.
+TEXTS = {
+    "tr": {
+        "unsaved_new": "Yeni kart henüz eklenmedi.",
+        "unsaved_edit": "Açık karttaki değişiklikler kaydedilmedi.",
+        "unsaved_question": "Kapatmadan önce kaydedilsin mi?",
+        "data_dir_busy": "Bu veri klasörünü başka bir Kanban kullanıyor ama ona ulaşılamadı:\n{data_dir}",
+        "data_file_error": "{error}\n\nDosyayı düzeltin ya da data\\backups klasöründeki bir yedeği "
+        "board.json adıyla geri koyun.",
+        "ports_busy": "{port} ve sonraki {more} portun hepsi dolu. Kanban başlatılamadı.",
+        "webview_missing": "Kanban penceresi açılamadı. Bilgisayarda Microsoft Edge WebView2 bileşeni "
+        "eksik olabilir.\n\nBu arada uygulamayı proje klasöründeki Kanban.bat ile tarayıcıda "
+        "kullanabilirsiniz.",
+    },
+    "en": {
+        "unsaved_new": "The new card has not been added yet.",
+        "unsaved_edit": "Changes to the open card have not been saved.",
+        "unsaved_question": "Save before closing?",
+        "data_dir_busy": "Another Kanban is using this data folder but could not be reached:\n{data_dir}",
+        "data_file_error": "{error}\n\nFix the file, or copy a backup from the data\\backups folder "
+        "back as board.json.",
+        "ports_busy": "Port {port} and the next {more} ports are all in use. Kanban could not start.",
+        "webview_missing": "The Kanban window could not be opened. The Microsoft Edge WebView2 "
+        "component may be missing on this computer.\n\nIn the meantime, you can use the app in "
+        "your browser with Kanban.bat from the project folder.",
+    },
+}
+
+
+def windows_lang() -> str:
+    """Windows'un görüntüleme dili Türkçeyse "tr", değilse "en"."""
+    if os.name != "nt":
+        return "en"
+    try:
+        lang_id = ctypes.windll.kernel32.GetUserDefaultUILanguage()
+    except (AttributeError, OSError):
+        return "tr"
+    return "tr" if lang_id & 0x3FF == 0x1F else "en"  # 0x1F: LANG_TURKISH
+
+
+def text(key: str, lang: str | None = None, **values) -> str:
+    table = TEXTS.get(lang or windows_lang(), TEXTS["en"])
+    return table[key].format(**values)
+
 
 def app_support_dir() -> Path:
     """Pencerenin tarayıcı profili ve günlük dosyası için klasör (OneDrive dışında)."""
@@ -63,21 +107,22 @@ def message_box(text: str, error: bool = True) -> None:
         print(text, file=sys.stderr)
 
 
-def ask_unsaved_card(kind: str) -> str:
+def ask_unsaved_card(kind: str, lang: str | None) -> str:
     """Kapanışta, açık kart penceresinde kaydedilmemiş bir şey varsa Evet / Hayır / İptal sorar.
 
+    lang, arayüzde seçili dildir. Düğme adlarını Windows kendi diline göre yazar.
     Dönüş: "save" (kaydet ve kapat), "discard" (kaydetmeden kapat) ya da "cancel" (açık kal).
     """
     if os.name != "nt":
         return "save"
     from ctypes import wintypes
 
-    first = "Yeni kart henüz eklenmedi." if kind == "new" else "Açık karttaki değişiklikler kaydedilmedi."
-    text = f"{first}\n\nKapatmadan önce kaydedilsin mi?"
+    first = text("unsaved_new" if kind == "new" else "unsaved_edit", lang)
+    message = f"{first}\n\n{text('unsaved_question', lang)}"
     user32 = ctypes.windll.user32
     user32.MessageBoxW.argtypes = [wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.UINT]
     mb_yesnocancel, mb_iconwarning = 0x03, 0x30
-    answer = user32.MessageBoxW(find_own_window(), text, APP_TITLE, mb_yesnocancel | mb_iconwarning)
+    answer = user32.MessageBoxW(find_own_window(), message, APP_TITLE, mb_yesnocancel | mb_iconwarning)
     return {6: "save", 7: "discard"}.get(answer, "cancel")  # IDYES=6, IDNO=7
 
 
@@ -156,19 +201,18 @@ def main() -> int:
             if not core.request_focus(port):
                 webbrowser.open(f"http://127.0.0.1:{port}/")
             return 0
-        message_box(f"Bu veri klasörünü başka bir Kanban kullanıyor ama ona ulaşılamadı:\n{data_dir}")
+        message_box(text("data_dir_busy", data_dir=data_dir))
         return 1
 
     try:
         store = core.Store(data_dir)
     except core.DataFileError as exc:
-        message_box(f"{exc}\n\nDosyayı düzeltin ya da data\\backups klasöründeki bir yedeği "
-                    "board.json adıyla geri koyun.")
+        message_box(text("data_file_error", error=exc))
         return 1
 
     server = core.bind_server(store, args.port)
     if server is None:
-        message_box(f"{args.port} ve sonraki {core.PORT_ATTEMPTS - 1} portun hepsi dolu. Kanban başlatılamadı.")
+        message_box(text("ports_busy", port=args.port, more=core.PORT_ATTEMPTS - 1))
         return 1
     port = server.server_address[1]
     lock.publish_port(port)
@@ -208,8 +252,9 @@ def main() -> int:
         try:
             pending = run_js("window.kanbanUnsavedCard ? window.kanbanUnsavedCard() : ''")
             if pending:
-                answer = ask_unsaved_card(pending)
-                log(f"Kapanış: kaydedilmemiş kart ({pending}), cevap: {answer}")
+                lang = run_js("window.kanbanLang ? window.kanbanLang() : ''") or None
+                answer = ask_unsaved_card(pending, lang)
+                log(f"Kapanış: kaydedilmemiş kart ({pending}, dil: {lang}), cevap: {answer}")
                 if answer == "cancel":
                     return
                 if answer == "save" and not run_js("window.kanbanSaveCard()"):
@@ -244,9 +289,7 @@ def main() -> int:
         )
     except Exception as exc:  # noqa: BLE001 - kullanıcıya anlaşılır bir mesaj göstermek için
         print(f"[HATA] Pencere açılamadı: {exc!r}", file=sys.stderr)
-        message_box("Kanban penceresi açılamadı. Bilgisayarda Microsoft Edge WebView2 bileşeni "
-                    "eksik olabilir.\n\nBu arada uygulamayı proje klasöründeki Kanban.bat ile "
-                    "tarayıcıda kullanabilirsiniz.")
+        message_box(text("webview_missing"))
         return 1
     finally:
         server.shutdown()
